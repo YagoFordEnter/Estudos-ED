@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Modo Busão • Revisão Expressa ED Java (Prof. Benossi)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- MathJax for clean Big-O notation rendering -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        bus: {
+                            50: '#fffbeb',
+                            100: '#fef3c7',
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        },
+                        senac: {
+                            blue: '#004A8D',
+                            orange: '#F7941D'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Utilities & 3D Flashcard Flip */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+        @keyframes pulseHighlight {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+        }
+        .node-active {
+            animation: pulseHighlight 0.6s ease-in-out;
+        }
+        @keyframes slideInBlock {
+            from { opacity: 0; transform: translateY(-12px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .block-enter {
+            animation: slideInBlock 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (No alert() ever!) -->
+    <div id="toast-container" class="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <!-- Brand -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-black shadow-md shrink-0">
+                        <i data-lucide="bus" class="w-6 h-6 stroke-[2.5]"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none">Modo Busão</h1>
+                            <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30">ED Java</span>
+                        </div>
+                        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">TADS Senac • Prof. Claudio Benossi (Aulas 01–10)</p>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Progress Pill + Theme Toggle -->
+                <div class="flex items-center gap-2">
+                    <div class="hidden sm:flex flex-col items-end mr-1">
+                        <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Progresso da Revisão</span>
+                        <span id="header-progress-text" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">0% Concluído</span>
+                    </div>
+                    <button id="theme-toggle" onclick="toggleTheme()" aria-label="Alternar Tema" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 transition active:scale-95">
+                        <i id="theme-icon" data-lucide="sun" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Study Progress Bar -->
+            <div class="mt-2.5 flex items-center gap-2.5">
+                <div class="flex-1 h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div id="global-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-emerald-500 transition-all duration-500 rounded-full" style="width: 0%"></div>
+                </div>
+                <span id="mobile-progress-text" class="sm:hidden text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0">0%</span>
+            </div>
+
+            <!-- Responsive Navigation Tabs -->
+            <nav class="mt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist">
+                <button onclick="switchTab('guia')" id="tab-guia" class="nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-amber-500 text-slate-950 shadow-sm">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>1. Guia Aulas (01-10)</span>
+                </button>
+                <button onclick="switchTab('simulado')" id="tab-simulado" class="nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>2. Simulado (26 Qs)</span>
+                </button>
+                <button onclick="switchTab('simulador')" id="tab-simulador" class="nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <i data-lucide="cpu" class="w-4 h-4"></i>
+                    <span>3. Simulador Visual</span>
+                </button>
+                <button onclick="switchTab('flashcards')" id="tab-flashcards" class="nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <i data-lucide="layers" class="w-4 h-4"></i>
+                    <span>4. Flashcards (20)</span>
+                </button>
+                <button onclick="switchTab('cheatsheet')" id="tab-cheatsheet" class="nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <i data-lucide="code-2" class="w-4 h-4"></i>
+                    <span>5. Cola Java</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 pb-16">
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 1: GUIA RESUMIDO POR AULA (AULAS 01 A 10)                     -->
+        <!-- ===================================================================== -->
+        <section id="section-guia" class="tab-section space-y-4">
+            <!-- Banner -->
+            <div class="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 dark:from-slate-900 dark:to-slate-800/80 text-white border border-slate-700/80 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <span class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i> Leitura Rápida • Ponto a Ponto
+                    </span>
+                    <h2 class="text-lg sm:text-xl font-extrabold mt-0.5">Mapa Completo da Prova (Aulas 01 a 10)</h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">Marque cada card como "Estudado" conforme lê no ônibus para atualizar seu progresso.</p>
+                </div>
+                <div class="flex gap-2 shrink-0">
+                    <button onclick="expandAllLessons(true)" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold transition">Expandir Tudo</button>
+                    <button onclick="expandAllLessons(false)" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold transition">Recolher</button>
+                </div>
+            </div>
+
+            <!-- Search & Topic Filter -->
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="lesson-search" oninput="filterLessons()" placeholder="Buscar termo (ex: LIFO, Queue, Selection Sort, Grau, NoDuplo)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <select id="lesson-filter" onchange="filterLessons()" class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <option value="all">Todas as Aulas (01–10)</option>
+                    <option value="intro">Aula 01: Conceitos Básicos</option>
+                    <option value="vetores">Aulas 02 & 03: Vetores, TAD & ArrayList</option>
+                    <option value="pilhas">Aula 04: Pilhas (LIFO)</option>
+                    <option value="filas">Aula 05: Filas (FIFO & Prioridade)</option>
+                    <option value="ordenacao">Aula 06: Métodos de Ordenação</option>
+                    <option value="listas">Aulas 07–09: Listas Encadeadas</option>
+                    <option value="arvores">Aula 10: Árvores & ABB</option>
+                </select>
+            </div>
+
+            <!-- Lessons Cards Container -->
+            <div id="lessons-container" class="space-y-3.5"></div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 2: SIMULADO OFICIAL & ESQUENTA DE PROVA (26 QUESTÕES)         -->
+        <!-- ===================================================================== -->
+        <section id="section-simulado" class="tab-section hidden space-y-4">
+            <!-- Control Bar -->
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-lg sm:text-xl font-extrabold">Simulado Oficial & Esquenta Aula 08</h2>
+                            <span class="px-2 py-0.5 text-xs font-extrabold rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">26 Questões</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">Inclui todas as questões oficiais do "Esquenta para a Prova" + questões inéditas estilo Benossi.</p>
+                    </div>
+                    <!-- Timer Display (Visible in Timed Mode) -->
+                    <div id="quiz-timer-box" class="hidden items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-mono font-bold text-sm self-start sm:self-auto">
+                        <i data-lucide="timer" class="w-4 h-4"></i>
+                        <span id="quiz-timer-display">45:00</span>
+                    </div>
+                </div>
+
+                <!-- Mode & Filter Buttons -->
+                <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                    <button onclick="setQuizMode('treino')" id="btn-mode-treino" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition">
+                        Modo Treino (Feedback Imediato)
+                    </button>
+                    <button onclick="setQuizMode('simulado')" id="btn-mode-simulado" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                        Modo Simulado Cronometrado
+                    </button>
+                    <button onclick="filterWrongQuestions()" id="btn-filter-wrong" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/25 transition hidden">
+                        Refazer Apenas Erros (<span id="wrong-count-badge">0</span>)
+                    </button>
+                    <button onclick="resetQuiz()" class="ml-auto px-3 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reiniciar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Score Summary Banner (Shown on finish or real-time stats) -->
+            <div id="quiz-score-panel" class="p-4 rounded-2xl bg-slate-900 text-white border border-slate-700 shadow-md">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="text-center">
+                            <span class="block text-[11px] uppercase text-slate-400 font-bold">Respondidas</span>
+                            <span id="stat-answered" class="text-xl font-black text-white">0/26</span>
+                        </div>
+                        <div class="h-8 w-px bg-slate-700"></div>
+                        <div class="text-center">
+                            <span class="block text-[11px] uppercase text-emerald-400 font-bold">Acertos</span>
+                            <span id="stat-correct" class="text-xl font-black text-emerald-400">0</span>
+                        </div>
+                        <div class="h-8 w-px bg-slate-700"></div>
+                        <div class="text-center">
+                            <span class="block text-[11px] uppercase text-rose-400 font-bold">Erros</span>
+                            <span id="stat-wrong" class="text-xl font-black text-rose-400">0</span>
+                        </div>
+                    </div>
+                    <button id="btn-finish-simulado" onclick="finishTimedSimulado()" class="hidden px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow transition">
+                        Entregar Prova & Ver Nota
+                    </button>
+                </div>
+                <!-- Topic Breakdown (Appears after finishing or answering) -->
+                <div id="topic-breakdown" class="mt-3 pt-3 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs hidden"></div>
+            </div>
+
+            <!-- Questions List -->
+            <div id="quiz-container" class="space-y-4"></div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 3: SIMULADOR VISUAL INTERATIVO (MÃO NA MASSA)                 -->
+        <!-- ===================================================================== -->
+        <section id="section-simulador" class="tab-section hidden space-y-6">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <h2 class="text-lg sm:text-xl font-extrabold flex items-center gap-2">
+                    <i data-lucide="cpu" class="w-5 h-5 text-amber-500"></i>
+                    Laboratório Visual: Pilha, Fila & Árvore ABB
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">Toque nos botões para visualizar o comportamento real dos ponteiros e percursos recursivos.</p>
+            </div>
+
+            <!-- SUB-SIMULATOR A: PILHA (LIFO) vs FILA (FIFO) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- PILHA (LIFO) -->
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Aula 04 • Estrutura Estática</span>
+                                <h3 class="text-base sm:text-lg font-extrabold">Pilha (LIFO)</h3>
+                            </div>
+                            <span id="stack-pointer-badge" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-xs font-bold">pointer = -1</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Último a entrar é o primeiro a sair (<code class="font-mono text-indigo-500">head[++pointer] = val</code>).</p>
+
+                        <!-- Controls -->
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <input type="text" id="stack-input" maxlength="6" placeholder="Valor (ex: A)" class="w-28 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <button onclick="simStackPush()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition active:scale-95">
+                                + Empilha (Push)
+                            </button>
+                            <button onclick="simStackPop()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition active:scale-95">
+                                - Desempilha (Pop)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Visual Stack Container -->
+                    <div class="mt-4 p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 min-h-[220px] flex flex-col justify-end items-center relative">
+                        <span class="absolute top-2 left-3 text-[10px] font-mono text-slate-400">Capacidade Máx: 5</span>
+                        <div id="stack-visual" class="w-48 flex flex-col-reverse gap-1.5">
+                            <!-- Stack items injected here -->
+                        </div>
+                        <div class="w-56 h-2 bg-slate-400 dark:bg-slate-700 rounded-full mt-2"></div>
+                        <span class="text-[10px] font-bold text-slate-400 mt-1">BASE DA PILHA</span>
+                    </div>
+                    <div id="stack-log" class="mt-2.5 text-xs font-mono p-2 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300">
+                        Status: Pilha vazia. Topo = null.
+                    </div>
+                </div>
+
+                <!-- FILA (FIFO) -->
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Aula 05 • Queue / LinkedList</span>
+                                <h3 class="text-base sm:text-lg font-extrabold">Fila (FIFO)</h3>
+                            </div>
+                            <span id="queue-size-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold">tamanho = 0</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Primeiro a entrar é o primeiro a sair (remove índice <code class="font-mono text-emerald-500">0</code> e desloca).</p>
+
+                        <!-- Controls -->
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <input type="text" id="queue-input" maxlength="6" placeholder="Valor (ex: P1)" class="w-28 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <button onclick="simQueueEnqueue()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition active:scale-95">
+                                + Enfileira (Offer)
+                            </button>
+                            <button onclick="simQueueDequeue()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition active:scale-95">
+                                - Desenfileira (Poll)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Visual Queue Container -->
+                    <div class="mt-4 p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 min-h-[220px] flex flex-col justify-center relative overflow-x-auto">
+                        <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-2 px-1">
+                            <span>← SAÍDA (Índice 0 / Início)</span>
+                            <span>ENTRADA (Fim) ←</span>
+                        </div>
+                        <div class="border-y-2 border-dashed border-slate-300 dark:border-slate-700 py-4 px-2 min-h-[84px] flex items-center gap-2 overflow-x-auto" id="queue-visual">
+                            <!-- Queue items injected here -->
+                        </div>
+                        <span class="text-[10px] font-mono text-slate-400 mt-2 text-center">Capacidade Máx Visual: 5 elementos</span>
+                    </div>
+                    <div id="queue-log" class="mt-2.5 text-xs font-mono p-2 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300">
+                        Status: Fila vazia. Espiar (peek) = null.
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-SIMULATOR B: ÁRVORE BINÁRIA DE BUSCA (ABB) & PERCURSOS RECURSIVOS -->
+            <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">Aula 10 • Percursos Recursivos</span>
+                        <h3 class="text-base sm:text-lg font-extrabold">Árvore Binária de Busca (ABB) Interativa</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Regra ABB: Menores vão para a <strong>Esquerda</strong>, Maiores para a <strong>Direita</strong>. Clique nos percursos para ver a animação!</p>
+                    </div>
+                    <button onclick="resetBST()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold self-start">
+                        Restaurar Padrão
+                    </button>
+                </div>
+
+                <!-- Insert & Traversal Controls -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="number" id="bst-input" placeholder="Nº (1-99)" min="1" max="99" class="w-28 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <button onclick="insertBSTFromInput()" class="px-3.5 py-2 rounded-xl bg-slate-800 dark:bg-amber-500 text-white dark:text-slate-950 text-xs font-extrabold transition active:scale-95">
+                        + Inserir Nó
+                    </button>
+                    <div class="h-6 w-px bg-slate-300 dark:bg-slate-700 mx-1 hidden sm:block"></div>
+                    <button onclick="runTraversal('pre')" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition active:scale-95">
+                        ▶ Pré-Ordem (R-E-D)
+                    </button>
+                    <button onclick="runTraversal('in')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition active:scale-95">
+                        ▶ Em-Ordem (E-R-D)
+                    </button>
+                    <button onclick="runTraversal('post')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition active:scale-95">
+                        ▶ Pós-Ordem (E-D-R)
+                    </button>
+                </div>
+
+                <!-- SVG Canvas for BST -->
+                <div class="w-full rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-x-auto">
+                    <svg id="bst-svg" viewBox="0 0 600 290" class="w-full min-w-[340px] h-[260px] sm:h-[290px] select-none"></svg>
+                </div>
+
+                <!-- Traversal Output Box -->
+                <div class="p-3.5 rounded-xl bg-slate-900 text-slate-100 border border-slate-700 font-mono text-xs sm:text-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="traversal-title" class="text-amber-400 font-bold">Saída do Percurso:</span>
+                        <span class="text-[11px] text-slate-400">Dica: Em-Ordem sempre imprime crescente!</span>
+                    </div>
+                    <div id="traversal-output" class="min-h-[24px] tracking-wide font-bold text-emerald-400">
+                        Clique em um dos botões de percurso acima...
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 4: FLASHCARDS RELÂMPAGO (20 CARDS 3D)                         -->
+        <!-- ===================================================================== -->
+        <section id="section-flashcards" class="tab-section hidden space-y-4">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-extrabold">Flashcards Relâmpago (20 Cards)</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">Toque no cartão para virar. Classifique entre <strong>Dominei</strong> ou <strong>Revisar</strong>.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <select id="fc-filter" onchange="filterFlashcards()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                        <option value="all">Todos (20)</option>
+                        <option value="revisar">Para Revisar</option>
+                        <option value="dominei">Já Dominei</option>
+                    </select>
+                    <button onclick="shuffleFlashcards()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition active:scale-95">
+                        <i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Embaralhar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Counter & Progress -->
+            <div class="flex items-center justify-between px-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+                <span id="fc-counter">Card 1 de 20</span>
+                <div class="flex gap-3">
+                    <span class="text-emerald-600 dark:text-emerald-400">Dominei: <strong id="fc-mastered-count">0</strong></span>
+                    <span class="text-amber-600 dark:text-amber-400">Revisar: <strong id="fc-review-count">0</strong></span>
+                </div>
+            </div>
+
+            <!-- 3D Flip Card Container -->
+            <div class="perspective-1000 w-full max-w-2xl mx-auto">
+                <div id="flashcard-inner" onclick="flipFlashcard()" class="relative w-full min-h-[270px] sm:min-h-[300px] transition-transform duration-500 transform-style-3d cursor-pointer">
+                    <!-- Front -->
+                    <div class="absolute inset-0 backface-hidden rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 shadow-lg p-6 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span id="fc-topic-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 text-xs font-extrabold">Aula 04 • Pilhas</span>
+                            <span id="fc-status-badge" class="text-xs font-bold text-slate-400">Toque para virar ↻</span>
+                        </div>
+                        <div class="my-auto text-center px-2">
+                            <p id="fc-front-text" class="text-lg sm:text-xl font-extrabold leading-snug"></p>
+                        </div>
+                        <div class="text-center text-[11px] font-semibold text-slate-400">
+                            Pergunta • Clique/Toque para ver a resposta
+                        </div>
+                    </div>
+
+                    <!-- Back -->
+                    <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-slate-900 dark:bg-slate-800 text-white border-2 border-amber-500/60 shadow-xl p-6 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-extrabold">Resposta Oficial</span>
+                            <span class="text-xs text-slate-400">Toque para voltar ↺</span>
+                        </div>
+                        <div class="my-auto text-center px-2">
+                            <p id="fc-back-text" class="text-sm sm:text-base font-medium leading-relaxed text-slate-100"></p>
+                        </div>
+                        <div class="text-center text-[11px] text-amber-400 font-semibold">
+                            Classifique seu domínio nos botões abaixo
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation & Classification Controls -->
+            <div class="max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+                    <button onclick="prevFlashcard()" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-bold text-xs sm:text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i> Anterior
+                    </button>
+                    <button onclick="nextFlashcard()" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-bold text-xs sm:text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1">
+                        Próximo <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+                    <button onclick="markFlashcard('revisar')" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 border border-amber-500/40 font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="alert-circle" class="w-4 h-4"></i> Revisar
+                    </button>
+                    <button onclick="markFlashcard('dominei')" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="check" class="w-4 h-4"></i> Dominei!
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 5: COLA DE CÓDIGO JAVA (CHEAT SHEET)                          -->
+        <!-- ===================================================================== -->
+        <section id="section-cheatsheet" class="tab-section hidden space-y-4">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-extrabold flex items-center gap-2">
+                        <i data-lucide="code-2" class="w-5 h-5 text-amber-500"></i>
+                        Cola de Código Java • Slides Prof. Benossi
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">Implementações comentadas linha a linha prontas para consulta e memorização de sintaxe.</p>
+                </div>
+                <select id="code-filter" onchange="filterCodeSnippets()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                    <option value="all">Todos os Códigos (11)</option>
+                    <option value="vetor">Vetores (aumentaCapacidade, adiciona, remove)</option>
+                    <option value="pilha-fila">Pilha & Fila</option>
+                    <option value="ordenacao">Ordenação (Bubble, Insertion, Selection, Quick)</option>
+                    <option value="listas">Listas Encadeadas (Simples & Dupla)</option>
+                    <option value="arvore">Árvore Binária (Percursos Recursivos)</option>
+                </select>
+            </div>
+
+            <div id="cheatsheet-container" class="space-y-4"></div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Mobile Quick Action Bar -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        <p class="font-semibold">Modo Busão • Revisão Expressa de Estrutura de Dados em Java</p>
+        <p class="mt-0.5">Baseado integralmente no material das Aulas 01 a 10 • TADS Senac (Prof. Claudio Benossi)</p>
+    </footer>
+
+    <!-- ========================================================================= -->
+    <!-- JAVASCRIPT APPLICATION LOGIC & COMPLETE STUDY DATASET                     -->
+    <!-- ========================================================================= -->
+    <script>
+        // =========================================================================
+        // 1. DATA: AULAS 01 A 10 (GUIA RESUMIDO)
+        // =========================================================================
+        const LESSONS_DATA = [
+            {
+                id: 'aula01',
+                category: 'intro',
+                badge: 'Aula 01',
+                title: 'Introdução à Estrutura de Dados: Dado, Informação e Conhecimento',
+                summary: 'Diferenciação conceitual e panorama das principais estruturas.',
+                analogy: 'Analogia do Farol/Termômetro: "39°C" isolado é apenas um Dado. Saber que "João está com 39°C de febre" é Informação. Decidir "Dar antitérmico e levar ao médico" é Conhecimento.',
+                points: [
+                    '<strong>Dado:</strong> Elemento bruto, sem contexto ou significado sozinho. Pode ser <em>Quantitativo</em> (números, idade, salário) ou <em>Qualitativo</em> (cor, nome, categoria).',
+                    '<strong>Informação:</strong> É o dado processado, organizado e contextualizado que transmite uma mensagem útil.',
+                    '<strong>Conhecimento:</strong> É a aplicação prática da informação combinada com experiência para <strong>tomada de decisão</strong>.',
+                    '<strong>Visão Geral das Estruturas:</strong> <em>Lineares</em> (Vetores, Listas, Pilhas, Filas) vs. <em>Não-Lineares</em> (Árvores hierárquicas e Grafos em rede) vs. <em>Tabelas Hash</em> (chave-valor).'
+                ],
+                trap: 'Na prova, não confunda Informação com Conhecimento! Se a questão falar em "tomada de decisão" ou "ação baseada na experiência", a resposta é CONHECIMENTO.'
+            },
+            {
+                id: 'aula02_03',
+                category: 'vetores',
+                badge: 'Aulas 02 & 03',
+                title: 'Vetores, Matrizes, TAD e ArrayList',
+                summary: 'Tipos primitivos vs. abstratos, valores padrão, classe Vetor e ArrayList.',
+                analogy: 'O vetor em Java é como uma caixa de ovos com tamanho fixo: se encher, você precisa comprar uma caixa com o dobro do tamanho e passar todos os ovos para ela (aumentaCapacidade).',
+                points: [
+                    '<strong>Tipos Primitivos vs. Abstratos (TAD):</strong> Primitivos guardam valor direto na stack (<code>int, double, boolean, char</code>). Tipos Abstratos/Objetos guardam referência de memória (<code>String, Integer, Vetor</code>).',
+                    '<strong>Valores Padrão ao instanciar array:</strong> Objetos = <code>null</code> | Inteiros/Reais = <code>0</code> / <code>0.0</code> | Booleanos = <code>false</code>.',
+                    '<strong><code>tamanho</code> real vs. <code>elementos.length</code>:</strong> <code>length</code> é a capacidade total alocada na memória; <code>tamanho</code> controla quantos elementos reais já foram inseridos.',
+                    '<strong><code>aumentaCapacidade()</code>:</strong> Quando <code>tamanho == elementos.length</code>, cria um novo array com <code>elementos.length * 2</code>, copia os itens e atualiza a referência.',
+                    '<strong>Inserção e Remoção com deslocamento:</strong> <code>adiciona(pos, elem)</code> empurra elementos para a <strong>direita</strong> (do fim até <code>pos</code>). <code>remove(pos)</code> puxa elementos para a <strong>esquerda</strong> (de <code>pos</code> até <code>tamanho - 1</code>).',
+                    '<strong>Boas práticas do Prof. Benossi:</strong> Usar <code>StringBuilder</code> no <code>toString()</code> para não criar várias Strings imutáveis na memória, e validar posições inválidas lançando <code>IllegalArgumentException</code> ou <code>Exception</code>.',
+                    '<strong><code>VetorObjeto</code> & <code>ArrayList</code>:</strong> <code>Object[]</code> aceita qualquer tipo (mas exige casting). O <code>ArrayList&lt;T&gt;</code> resolve isso com Generics e traz métodos prontos: <code>add()</code>, <code>get(i)</code>, <code>contains()</code>, <code>indexOf()</code>, <code>remove()</code> e <code>size()</code>.'
+                ],
+                trap: 'Pegadinha clássica: No laço de deslocamento do <code>adiciona(pos, elem)</code>, o <code>for</code> deve rodar de trás para frente (<code>for (int i = tamanho - 1; i >= pos; i--)</code>). Se rodar de frente para trás, você sobrescreve e perde os dados!'
+            },
+            {
+                id: 'aula04',
+                category: 'pilhas',
+                badge: 'Aula 04',
+                title: 'Pilhas (LIFO) & EstruturaEstatica<T>',
+                summary: 'Last In, First Out; Generics; métodos empilha, desempilha, topo e API Stack.',
+                analogy: 'Pilha de pratos na cantina ou botão "Voltar" do navegador: o último prato colocado no topo é obrigatoriamente o primeiro a ser retirado.',
+                points: [
+                    '<strong>Política LIFO:</strong> <em>Last In, First Out</em> (Último a Entrar, Primeiro a Sair). Toda operação ocorre apenas em uma extremidade: o <strong>Topo</strong>.',
+                    '<strong><code>EstruturaEstatica&lt;T&gt;</code>:</strong> Superclasse genérica que reaproveita <code>elementos</code>, <code>tamanho</code> e <code>aumentaCapacidade()</code> via <strong>herança</strong> para Pilhas e Filas.',
+                    '<strong>Operações Fundamentais:</strong> <code>empilha(T elem)</code> (push), <code>desempilha()</code> (pop - retorna e remove o topo, ou <code>null</code> se vazia), <code>topo()</code> (peek - apenas espia sem remover) e <code>estaVazia()</code>.',
+                    '<strong>Controle manual com ponteiro:</strong> Quando implementada com índice inicial <code>pointer = -1</code>, a inserção faz pré-incremento: <code>head[++pointer] = i;</code> (incrementa para 0 e guarda).',
+                    '<strong>API Nativa Java:</strong> Classe <code>java.util.Stack&lt;T&gt;</code> possui os métodos <code>push()</code>, <code>pop()</code>, <code>peek()</code>, <code>isEmpty()</code> e <code>size()</code>.'
+                ],
+                trap: 'Atenção ao pré-incremento vs pós-incremento! Se <code>pointer = -1</code>, usar <code>head[pointer++] = i</code> causará <code>ArrayIndexOutOfBoundsException</code> no índice -1. O correto é <code>head[++pointer] = i</code>.'
+            },
+            {
+                id: 'aula05',
+                category: 'filas',
+                badge: 'Aula 05',
+                title: 'Filas (FIFO) & Fila com Prioridade',
+                summary: 'First In, First Out; Queue vs LinkedList; Interface Comparable.',
+                analogy: 'Fila do banco ou do ônibus: quem chega primeiro é atendido primeiro. Na fila com prioridade, idosos/gestantes furam a fila de forma ordenada.',
+                points: [
+                    '<strong>Política FIFO:</strong> <em>First In, First Out</em> (Primeiro a Entrar, Primeiro a Sair). Insere sempre no <strong>fim</strong> e remove sempre no <strong>início</strong> (índice <code>0</code>).',
+                    '<strong>Métodos principais:</strong> <code>enfileira(T elem)</code> (enqueue/offer), <code>desenfileira()</code> (dequeue/poll - remove posição 0 e desloca todos à esquerda) e <code>espiar()</code> (peek - olha posição 0).',
+                    '<strong>API Java <code>Queue&lt;T&gt;</code>:</strong> Em Java, <code>Queue</code> é uma <strong>INTERFACE</strong>, não uma classe concreta! Implementação padrão: <code>Queue&lt;String&gt; fila = new LinkedList&lt;&gt;();</code>.',
+                    '<strong>Fila com Prioridade:</strong> Usa <code>PriorityQueue&lt;T&gt;</code> ou sobrescreve o <code>enfileira</code> comparando elementos com <code>Comparable</code> (<code>compareTo</code> retorna &lt; 0, 0 ou &gt; 0) para inserir na posição ordenada.'
+                ],
+                trap: 'PEGADINHA CERTA NA PROVA: <code>Queue&lt;Integer&gt; f = new Queue&lt;&gt;();</code> NÃO COMPILA! Interfaces não podem ser instanciadas diretamente em Java. Deve-se usar <code>new LinkedList&lt;&gt;()</code> ou <code>new PriorityQueue&lt;&gt;()</code>.'
+            },
+            {
+                id: 'aula06',
+                category: 'ordenacao',
+                badge: 'Aula 06',
+                title: 'Métodos de Ordenação & Complexidade Big-O',
+                summary: 'Bubble Sort, Insertion Sort, Selection Sort e Quick Sort.',
+                analogy: 'Insertion Sort é exatamente como organizar cartas de baralho na mão: você pega uma carta nova e a encaixa na posição certa deslocando as maiores para a direita.',
+                points: [
+                    '<strong>Bubble Sort (Bolha):</strong> Compara pares adjacentes e troca se estiverem fora de ordem; os maiores "flutuam" para o fim. Melhor: $O(n)$ (com flag de troca), Médio/Pior: $O(n^2)$.',
+                    '<strong>Insertion Sort (Inserção):</strong> Constrói a parte ordenada à esquerda inserindo cada elemento na posição correta e deslocando os maiores para a direita. Melhor: $O(n)$, Médio/Pior: $O(n^2)$.',
+                    '<strong>Selection Sort (Seleção):</strong> Varre o vetor buscando o índice do <code>menor</code> elemento e o troca com a posição <code>fixo</code> atual. Faz poucas trocas, mas compara tudo sempre: $O(n^2)$ em <strong>TODOS</strong> os casos!',
+                    '<strong>Quick Sort (Rápido):</strong> Estratégia <em>Divisão e Conquista</em> usando um <strong>pivô</strong>, particionamento (menores à esquerda, maiores à direita) e <strong>recursividade</strong>. Melhor/Médio: $O(n \\log n)$, Pior: $O(n^2)$ (vetor já ordenado com pivô ruim).'
+                ],
+                table: {
+                    headers: ['Algoritmo', 'Melhor Caso', 'Caso Médio', 'Pior Caso', 'Estratégia Principal'],
+                    rows: [
+                        ['Bubble Sort', '$O(n)$', '$O(n^2)$', '$O(n^2)$', 'Trocas entre vizinhos adjacentes'],
+                        ['Insertion Sort', '$O(n)$', '$O(n^2)$', '$O(n^2)$', 'Cartas de baralho (desloca p/ direita)'],
+                        ['Selection Sort', '$O(n^2)$', '$O(n^2)$', '$O(n^2)$', 'Busca índice do menor e troca com fixo'],
+                        ['Quick Sort', '$O(n \\log n)$', '$O(n \\log n)$', '$O(n^2)$', 'Divisão e Conquista (Pivô + Recursão)']
+                    ]
+                },
+                trap: 'Qual algoritmo tem complexidade $O(n^2)$ mesmo quando o vetor já está 100% ordenado? <strong>Selection Sort</strong>! Porque ele sempre percorre o restante do array procurando o menor índice.'
+            },
+            {
+                id: 'aula07_09',
+                category: 'listas',
+                badge: 'Aulas 07, 08 & 09',
+                title: 'Listas Encadeadas Simples e Duplamente Encadeadas',
+                summary: 'Alocação dinâmica, No<T>, 3 casos de remoção e NoDuplo.',
+                analogy: 'Analogia do Trem: cada vagão (Nó) carrega uma carga (elemento) e possui um engate (ponteiro proximo) que aponta para o próximo vagão na memória não-contígua.',
+                points: [
+                    '<strong>Alocação Dinâmica vs. Estática:</strong> Vetores exigem memória contígua e tamanho fixo. Listas encadeadas alocam nós sob demanda em qualquer endereço livre da memória.',
+                    '<strong>Lista Encadeada Simples:</strong> Classe <code>No&lt;T&gt;</code> contém <code>elemento</code> e <code>proximo</code>. Classe <code>ListaEncadeada&lt;T&gt;</code> controla <code>inicio</code>, <code>fim</code> e <code>tamanho</code>.',
+                    '<strong>Os 3 Casos de Remoção (Lista Simples):</strong><br>1) <em>Início:</em> <code>inicio = inicio.getProximo()</code> (se ficar vazia, <code>fim = null</code>).<br>2) <em>Fim:</em> percorre até o <code>penultimo</code>, faz <code>penultimo.setProximo(null)</code> e <code>fim = penultimo</code>.<br>3) <em>Meio:</em> acha o <code>anterior</code> e faz <code>anterior.setProximo(atual.getProximo())</code>.',
+                    '<strong>Lista Duplamente Encadeada:</strong> Classe <code>NoDuplo&lt;T&gt;</code> possui 3 campos: <code>anterior</code>, <code>dado</code> e <code>proximo</code>. Permite navegar para frente e para trás, facilitando a remoção do último nó sem percorrer toda a lista.'
+                ],
+                trap: 'Na manipulação de ponteiros (como na questão do Esquenta da Aula 08), sempre desenhe as setas! Ao ligar um nó <code>pZ</code> entre <code>pY</code> e <code>pX</code>, nunca perca a referência do próximo antes de apontá-la.'
+            },
+            {
+                id: 'aula10',
+                category: 'arvores',
+                badge: 'Aula 10',
+                title: 'Árvores, Terminologia & Árvore Binária de Busca (ABB)',
+                summary: 'Grau, Nível, Altura, Representações e Percursos Pré, Em e Pós-Ordem.',
+                analogy: 'Árvore genealógica invertida: a Raiz fica no topo e as Folhas ficam na base sem filhos.',
+                points: [
+                    '<strong>Terminologia Essencial:</strong><br>• <em>Raiz:</em> nó do topo (nível 0, sem pai).<br>• <em>Folha / Terminal:</em> nó sem filhos (<strong>grau = 0</strong>).<br>• <em>Nó Interno:</em> tem pelo menos 1 filho (não é folha).<br>• <em>Grau do Nó:</em> número de filhos diretos dele. <em>Grau da Árvore:</em> o maior grau entre todos os nós.<br>• <em>Nível / Profundidade:</em> distância em arestas até a raiz (raiz = 0). <em>Altura:</em> maior nível da árvore.',
+                    '<strong>Representações Lineares:</strong><br>• <em>Parentetizada:</em> <code>(A(B(D()E()))(C(F())))</code>.<br>• <em>Não-Parentetizada (Pré-ordem + Grau):</em> <code>A2B2D0E0C1F0</code> (cada letra seguida do seu grau).',
+                    '<strong>Árvore Binária de Busca (ABB):</strong> No máximo 2 filhos por nó. Valores <strong>menores</strong> que o pai vão para a subárvore <strong>esquerda</strong>; valores <strong>maiores</strong> vão para a subárvore <strong>direita</strong>.',
+                    '<strong>Os 3 Percursos Recursivos (Memorize!):</strong><br>• <strong>Pré-Ordem (R-E-D):</strong> Visita <u>Raiz</u> → Esquerda → Direita.<br>• <strong>Em-Ordem (E-R-D):</strong> Esquerda → Visita <u>Raiz</u> → Direita (Em uma ABB, imprime os números em <strong>ordem crescente!</strong>).<br>• <strong>Pós-Ordem (E-D-R):</strong> Esquerda → Direita → Visita <u>Raiz</u>.'
+                ],
+                trap: 'Pegadinha clássica: Qual percurso em uma Árvore Binária de Busca resulta nos elementos ordenados crescentemente? <strong>Em-Ordem (inOrder)</strong>! Além disso, lembre-se que Folha tem grau 0.'
+            }
+        ];
+
+        // =========================================================================
+        // 2. DATA: SIMULADO OFICIAL & ESQUENTA DE PROVA (26 QUESTÕES)
+        // =========================================================================
+        const QUIZ_QUESTIONS = [
+            // --- QUESTÕES OBRIGATÓRIAS DO ESQUENTA PARA A PROVA (AULA 08) ---
+            {
+                id: 1,
+                tag: 'Esquenta Oficial • Aula 08',
+                topic: 'Pilhas & Filas',
+                question: '(Esquenta Aula 08 - Q1) Sobre a estrutura de dados Pilha (Stack), assinale a alternativa CORRETA:',
+                options: [
+                    'Segue a política FIFO (First In, First Out), onde o primeiro elemento inserido é o primeiro a ser removido.',
+                    'Permite inserção e remoção em ambas as extremidades simultaneamente.',
+                    'Segue a política LIFO (Last In, First Out), onde o último elemento inserido é o primeiro a ser removido.',
+                    'Em Java, a classe Stack não permite o uso de Generics (<T>).'
+                ],
+                correct: 2,
+                explanation: 'A Pilha segue estritamente o princípio LIFO (Last In, First Out): o último elemento empilhado (push) fica no topo e é o primeiro a ser desempilhado (pop). FIFO pertence às Filas.'
+            },
+            {
+                id: 2,
+                tag: 'Esquenta Oficial • Aula 08',
+                topic: 'Pilhas & Filas',
+                question: '(Esquenta Aula 08 - Q2) Qual das definições abaixo descreve corretamente uma Fila (Queue) linear?',
+                options: [
+                    'Estrutura dinâmica onde o elemento removido é sempre o de maior valor numérico.',
+                    'Estrutura linear que obedece ao critério FIFO (First In, First Out): inserções ocorrem no fim e remoções ocorrem no início.',
+                    'Estrutura hierárquica em que cada nó aponta para dois filhos.',
+                    'Estrutura linear em que o acesso é feito exclusivamente pelo topo.'
+                ],
+                correct: 1,
+                explanation: 'Uma Fila linear padrão funciona sob o critério FIFO (First In, First Out): novos elementos entram no final (enfileira) e são atendidos/removidos a partir do início (desenfileira).'
+            },
+            {
+                id: 3,
+                tag: 'Esquenta Oficial • Aula 08',
+                topic: 'Listas Encadeadas',
+                question: '(Esquenta Aula 08 - Q3) Em uma Lista Duplamente Encadeada, cada nó possui os ponteiros <code>anterior</code> e <code>proximo</code>. Suponha que <code>pX</code> aponta para um nó da lista, <code>pY</code> aponta para o nó anterior a <code>pX</code> (ou seja, <code>pY = pX.anterior</code>) e desejamos inserir um novo nó isolado <code>pZ</code> ENTRE <code>pY</code> e <code>pX</code>. Qual sequência de instruções liga os ponteiros corretamente sem perder referências?',
+                options: [
+                    'pY.proximo = pZ; pX.anterior = pZ; pZ.anterior = pY; pZ.proximo = pX;',
+                    'pZ.proximo = pX; pZ.anterior = pY; pY.proximo = pZ; pX.anterior = pZ;',
+                    'pX.proximo = pZ; pZ.anterior = pX; pY.anterior = pZ; pZ.proximo = pY;',
+                    'pZ.anterior = pX; pZ.proximo = pY; pY.proximo = pZ; pX.anterior = pZ;'
+                ],
+                correct: 1,
+                explanation: 'Ambas as opções A e B funcionam se pY e pX já estão em variáveis separadas, porém a boa prática ensinada pelo Prof. Benossi é primeiro conectar o novo nó (pZ.proximo = pX; pZ.anterior = pY) e depois atualizar os vizinhos (pY.proximo = pZ; pX.anterior = pZ) para garantir integridade.'
+            },
+            {
+                id: 4,
+                tag: 'Esquenta Oficial • Aula 08',
+                topic: 'Pilhas & Filas',
+                question: '(Esquenta Aula 08 - Q4) Observe o trecho de código de uma Pilha estática em Java onde o ponteiro do topo inicia em <code>int pointer = -1;</code>:<br><pre class="mt-2 p-2 rounded bg-slate-800 text-amber-300 text-xs overflow-x-auto">public void push(int i) {\n    if (pointer < head.length - 1) {\n        // LINHA FALTANTE\n    }\n}</pre>Qual instrução completa corretamente a linha faltante?',
+                options: [
+                    'head[pointer++] = i;',
+                    'head[--pointer] = i;',
+                    'head[++pointer] = i;',
+                    'head[pointer] = ++i;'
+                ],
+                correct: 2,
+                explanation: 'Como <code>pointer</code> inicia em -1 (pilha vazia), precisamos primeiro incrementar o ponteiro para 0 e só depois armazenar o valor <code>i</code>. Isso é feito pelo pré-incremento: <code>head[++pointer] = i;</code>. O pós-incremento (pointer++) tentaria acessar head[-1] e lançaria exceção.'
+            },
+            {
+                id: 5,
+                tag: 'Esquenta Oficial • Aula 08 (Código)',
+                topic: 'Vetores & TAD',
+                question: '(Esquenta Aula 08 - Q5 - Questão de Código) Ao implementar o método <code>public void remove(int posicao)</code> na classe <code>Vetor</code> do Prof. Benossi, qual é a lógica exata do laço <code>for</code> para fechar a lacuna deixada pelo elemento removido?',
+                options: [
+                    'for (int i = posicao; i < this.tamanho - 1; i++) { this.elementos[i] = this.elementos[i + 1]; } this.tamanho--;',
+                    'for (int i = this.tamanho - 1; i >= posicao; i--) { this.elementos[i + 1] = this.elementos[i]; } this.tamanho--;',
+                    'for (int i = 0; i < posicao; i++) { this.elementos[i] = this.elementos[i - 1]; } this.tamanho++;',
+                    'this.elementos[posicao] = null; apenas, sem necessidade de laço.'
+                ],
+                correct: 0,
+                explanation: 'Na remoção de um vetor, puxamos os elementos da direita para a esquerda a partir de <code>posicao</code> até <code>tamanho - 2</code> (<code>i < tamanho - 1</code>), copiando <code>elementos[i + 1]</code> para <code>elementos[i]</code>, e ao final decrementamos <code>this.tamanho--</code> (opcionalmente limpando <code>elementos[tamanho] = null</code>).'
+            },
+
+            // --- AULA 01: CONCEITOS BÁSICOS ---
+            {
+                id: 6,
+                tag: 'Aula 01 • Fundamentos',
+                topic: 'Vetores & TAD',
+                question: 'Um sistema hospitalar registra o valor numérico "38.7". Quando esse valor é associado ao paciente Carlos e interpretado como estado febril, e posteriormente um médico prescreve um antitérmico com base em protocolos clínicos, temos respectivamente:',
+                options: [
+                    'Informação, Dado e Conhecimento.',
+                    'Dado, Informação e Conhecimento.',
+                    'Conhecimento, Informação e Dado.',
+                    'Dado qualitativo, Dado quantitativo e Informação.'
+                ],
+                correct: 1,
+                explanation: '"38.7" isolado é Dado quantitativo; contextualizado ao paciente torna-se Informação; aplicado para tomada de decisão clínica representa Conhecimento.'
+            },
+            {
+                id: 7,
+                tag: 'Aula 01 • Estruturas',
+                topic: 'Árvores & ABB',
+                question: 'Qual classificação separa corretamente as estruturas de dados em Lineares e Não-Lineares?',
+                options: [
+                    'Lineares: Árvores e Grafos | Não-Lineares: Pilhas e Filas.',
+                    'Lineares: Vetores, Listas, Pilhas e Filas | Não-Lineares: Árvores e Grafos.',
+                    'Lineares: Matrizes e Hash | Não-Lineares: Vetores e Listas.',
+                    'Todas as estruturas em Java são estritamente lineares.'
+                ],
+                correct: 1,
+                explanation: 'Vetores, Listas, Pilhas e Filas organizam elementos em sequência linear (antecessor/sucessor). Árvores (hierárquicas) e Grafos (redes) são estruturas não-lineares.'
+            },
+
+            // --- AULAS 02 & 03: VETORES, TAD E ARRAYLIST ---
+            {
+                id: 8,
+                tag: 'Aulas 02 & 03 • Vetores',
+                topic: 'Vetores & TAD',
+                question: 'Em Java, ao declarar e instanciar os arrays <code>String[] nomes = new String[5];</code>, <code>int[] notas = new int[5];</code> e <code>boolean[] flags = new boolean[5];</code>, quais são os valores padrão armazenados no índice 0 de cada um?',
+                options: [
+                    '"", -1 e true',
+                    'null, 0 e false',
+                    'undefined, 0 e null',
+                    'null, null e false'
+                ],
+                correct: 1,
+                explanation: 'Em Java, arrays alocam valores padrão automaticamente: referências de objetos (String) recebem <code>null</code>, tipos numéricos inteiros recebem <code>0</code> e booleanos recebem <code>false</code>.'
+            },
+            {
+                id: 9,
+                tag: 'Aulas 02 & 03 • Vetores',
+                topic: 'Vetores & TAD',
+                question: 'No método <code>aumentaCapacidade()</code> da classe <code>Vetor</code> apresentada pelo Prof. Benossi, o que acontece quando <code>this.tamanho == this.elementos.length</code>?',
+                options: [
+                    'O programa lança uma exceção StackOverflowError.',
+                    'Um novo array é instanciado com o dobro do tamanho (elementos.length * 2), os elementos antigos são copiados e o atributo elementos passa a apontar para o novo array.',
+                    'O último elemento é sobrescrito pelo novo elemento inserido.',
+                    'O Java redimensiona automaticamente o array primitivo sem criar outro objeto.'
+                ],
+                correct: 1,
+                explanation: 'Como arrays em Java têm tamanho fixo, <code>aumentaCapacidade()</code> cria <code>T[] elementosNovos = new T[this.elementos.length * 2]</code>, copia os dados via <code>for</code> e atualiza <code>this.elementos = elementosNovos</code>.'
+            },
+            {
+                id: 10,
+                tag: 'Aulas 02 & 03 • Vetores',
+                topic: 'Vetores & TAD',
+                question: 'Para inserir um elemento em uma posição específica <code>adiciona(int posicao, T elemento)</code> de um vetor já parcialmente preenchido, por que o laço <code>for</code> deve percorrer do fim para o início (<code>i = tamanho - 1; i >= posicao; i--</code>)?',
+                options: [
+                    'Porque o Java não permite incremento i++ em arrays genéricos.',
+                    'Para evitar sobrescrever e perder os elementos subsequentes enquanto os desloca uma casa para a direita.',
+                    'Para ordenar automaticamente o vetor em ordem decrescente.',
+                    'Para reduzir a complexidade de O(n) para O(1).'
+                ],
+                correct: 1,
+                explanation: 'Se deslocássemos da esquerda para a direita (<code>elementos[i+1] = elementos[i]</code> começando em <code>posicao</code>), o valor de <code>posicao</code> seria copiado repetidamente sobre todos os elementos seguintes.'
+            },
+            {
+                id: 11,
+                tag: 'Aulas 02 & 03 • ArrayList',
+                topic: 'Vetores & TAD',
+                question: 'Sobre a classe <code>java.util.ArrayList&lt;T&gt;</code>, qual método retorna o índice da primeira ocorrência de um elemento ou <code>-1</code> caso ele não exista na lista?',
+                options: [
+                    'contains(elemento)',
+                    'get(elemento)',
+                    'indexOf(elemento)',
+                    'find(elemento)'
+                ],
+                correct: 2,
+                explanation: '<code>contains()</code> retorna boolean (true/false); <code>get(int index)</code> retorna o elemento daquela posição; <code>indexOf(Object o)</code> retorna o índice inteiro ou -1 se não encontrar.'
+            },
+
+            // --- AULA 04 & 05: PILHAS E FILAS ---
+            {
+                id: 12,
+                tag: 'Aula 04 • Pilhas',
+                topic: 'Pilhas & Filas',
+                question: 'Qual é a diferença entre os métodos <code>topo()</code> (ou <code>peek()</code>) e <code>desempilha()</code> (ou <code>pop()</code>) em uma Pilha?',
+                options: [
+                    'Ambos removem o elemento do topo, mas topo() retorna boolean.',
+                    'topo() apenas consulta/retorna o elemento do topo sem removê-lo; desempilha() remove o elemento do topo e o retorna.',
+                    'topo() acessa a base da pilha (índice 0) e desempilha() acessa o topo.',
+                    'Não há diferença; são sinônimos exatos.'
+                ],
+                correct: 1,
+                explanation: '<code>topo()</code> / <code>peek()</code> realiza apenas leitura (não altera <code>tamanho</code> nem remove o nó). Já <code>desempilha()</code> / <code>pop()</code> extrai o elemento do topo e decrementa o tamanho.'
+            },
+            {
+                id: 13,
+                tag: 'Aula 05 • Pegadinha Java',
+                topic: 'Pilhas & Filas',
+                question: 'Um aluno escreveu o seguinte código em Java para criar uma fila de atendimento:<br><code class="block mt-1 p-2 rounded bg-slate-800 text-rose-400 text-xs">Queue&lt;String&gt; fila = new Queue&lt;&gt;();</code><br>O que acontecerá ao compilar esse código?',
+                options: [
+                    'Compila normalmente e cria uma fila com capacidade inicial 10.',
+                    'Erro de compilação, pois Queue é uma Interface em Java e não pode ser instanciada diretamente; deve-se usar new LinkedList<>().',
+                    'Erro em tempo de execução (NullPointerException).',
+                    'Compila, mas funciona como uma Pilha LIFO.'
+                ],
+                correct: 1,
+                explanation: 'Pegadinha clássica da Aula 05! <code>java.util.Queue</code> é uma interface. Para instanciá-la em Java usa-se uma classe que a implemente, como <code>Queue&lt;String&gt; fila = new LinkedList&lt;&gt;();</code>.'
+            },
+            {
+                id: 14,
+                tag: 'Aula 05 • Fila com Prioridade',
+                topic: 'Pilhas & Filas',
+                question: 'Na implementação da <code>FilaComPrioridade&lt;T&gt;</code> feita pelo Prof. Benossi, qual interface os objetos armazenados precisam implementar para que a fila saiba onde inseri-los?',
+                options: [
+                    'Serializable',
+                    'Cloneable',
+                    'Comparable<T> (método compareTo)',
+                    'Runnable'
+                ],
+                correct: 2,
+                explanation: 'A fila utiliza <code>Comparable&lt;T&gt;</code> e o método <code>compareTo()</code> para comparar a prioridade do novo elemento com os existentes e inseri-lo antes dos elementos de menor prioridade.'
+            },
+
+            // --- AULA 06: MÉTODOS DE ORDENAÇÃO ---
+            {
+                id: 15,
+                tag: 'Aula 06 • Ordenação Big-O',
+                topic: 'Ordenação',
+                question: 'Qual algoritmo de ordenação possui complexidade de tempo assintótica $O(n^2)$ em <strong>TODOS</strong> os casos (melhor caso, caso médio e pior caso), mesmo quando o vetor já está completamente ordenado?',
+                options: [
+                    'Bubble Sort (otimizado)',
+                    'Insertion Sort',
+                    'Selection Sort',
+                    'Quick Sort'
+                ],
+                correct: 2,
+                explanation: 'O Selection Sort sempre varre toda a porção não ordenada do vetor buscando o índice do menor elemento para trocar com a posição fixa atual, executando $O(n^2)$ comparações em qualquer cenário.'
+            },
+            {
+                id: 16,
+                tag: 'Aula 06 • Ordenação',
+                topic: 'Ordenação',
+                question: 'Qual algoritmo de ordenação funciona de maneira análoga a organizar cartas de baralho na mão, pegando um elemento por vez e deslocando os elementos maiores para a direita até encontrar sua posição correta?',
+                options: [
+                    'Quick Sort',
+                    'Insertion Sort',
+                    'Selection Sort',
+                    'Merge Sort'
+                ],
+                correct: 1,
+                explanation: 'Essa é a analogia clássica do Insertion Sort: mantém uma sublista ordenada à esquerda e insere cada novo elemento na posição adequada empurrando os maiores para a direita.'
+            },
+            {
+                id: 17,
+                tag: 'Aula 06 • Ordenação',
+                topic: 'Ordenação',
+                question: 'Sobre o algoritmo <strong>Quick Sort</strong>, assinale a alternativa CORRETA:',
+                options: [
+                    'Utiliza a estratégia de Divisão e Conquista, escolhendo um elemento pivô, particionando o vetor e chamando a si mesmo recursivamente.',
+                    'É um algoritmo iterativo simples que nunca utiliza recursividade.',
+                    'Seu melhor caso é O(n) e seu pior caso é O(n log n).',
+                    'Troca apenas elementos imediatamente vizinhos (adjacentes) a cada passo.'
+                ],
+                correct: 0,
+                explanation: 'O Quick Sort usa Divisão e Conquista com pivô e chamadas recursivas para as sub-listas esquerda e direita. Sua complexidade é $O(n \\log n)$ no melhor/médio caso e $O(n^2)$ no pior caso.'
+            },
+            {
+                id: 18,
+                tag: 'Aula 06 • Ordenação',
+                topic: 'Ordenação',
+                question: 'No <strong>Bubble Sort</strong>, o que ocorre ao final da primeira passagem completa pelo vetor (de tamanho $N$) em ordem crescente?',
+                options: [
+                    'O menor elemento estará garantidamente na posição 0.',
+                    'O maior elemento estará garantidamente na última posição (N - 1).',
+                    'O pivô estará exatamente no meio do vetor.',
+                    'Todo o vetor já estará completamente ordenado.'
+                ],
+                correct: 1,
+                explanation: 'No Bubble Sort (ordenação por bolha), as comparações e trocas adjacentes empurram o maior elemento até o topo/final do vetor ("flutua como uma bolha") ao final da 1ª passagem.'
+            },
+
+            // --- AULAS 07, 08 & 09: LISTAS ENCADEADAS ---
+            {
+                id: 19,
+                tag: 'Aulas 07–09 • Listas Encadeadas',
+                topic: 'Listas Encadeadas',
+                question: 'Qual é a principal vantagem das Listas Encadeadas em relação aos Vetores estáticos?',
+                options: [
+                    'Acesso direto instantâneo O(1) a qualquer índice pelo operador colchetes [i].',
+                    'Alocação dinâmica de memória: cresce e diminui sob demanda sem precisar de espaço contíguo na memória nem redimensionamento caro.',
+                    'Consome menos memória por elemento, pois não armazena referências/ponteiros.',
+                    'Não permite elementos duplicados.'
+                ],
+                correct: 1,
+                explanation: 'Listas encadeadas usam alocação dinâmica: cada nó é criado sob demanda em qualquer endereço disponível da memória e ligado por referências (ponteiros), evitando o custo de dobrar arrays contíguos.'
+            },
+            {
+                id: 20,
+                tag: 'Aulas 07–09 • Remoção Lista Simples',
+                topic: 'Listas Encadeadas',
+                question: 'Em uma Lista Encadeada Simples com ponteiros <code>inicio</code> e <code>fim</code>, ao remover o <strong>último nó</strong> de uma lista com 5 elementos, o que é necessário fazer?',
+                options: [
+                    'Apenas executar fim = fim.getAnterior().',
+                    'Percorrer a lista a partir do início até encontrar o penúltimo nó, apontar penultimo.setProximo(null) e atualizar fim = penultimo.',
+                    'Fazer inicio = null.',
+                    'Deslocar todos os elementos uma posição para a esquerda.'
+                ],
+                correct: 1,
+                explanation: 'Na lista encadeada SIMPLES, os nós só apontam para frente (<code>proximo</code>). Portanto, para remover o último nó, é preciso percorrer desde <code>inicio</code> até o penúltimo nó para desconectar o último e atualizar <code>fim</code>.'
+            },
+            {
+                id: 21,
+                tag: 'Aulas 07–09 • Lista Dupla',
+                topic: 'Listas Encadeadas',
+                question: 'Quais atributos compõem a classe <code>NoDuplo&lt;T&gt;</code> utilizada na Lista Duplamente Encadeada?',
+                options: [
+                    'Apenas dado e proximo.',
+                    'anterior, dado (elemento) e proximo.',
+                    'esquerda, raiz e direita.',
+                    'inicio, fim e tamanho.'
+                ],
+                correct: 1,
+                explanation: 'Cada nó de uma Lista Duplamente Encadeada guarda o dado/elemento e duas referências: uma para o nó <code>anterior</code> e outra para o <code>proximo</code> nó, permitindo navegação bidirecional.'
+            },
+
+            // --- AULA 10: ÁRVORES & ABB ---
+            {
+                id: 22,
+                tag: 'Aula 10 • Terminologia de Árvores',
+                topic: 'Árvores & ABB',
+                question: '(Baseado no Exercício da Aula 10) Considere a árvore representada pela expressão parentetizada: <code>(A(B(D()E()))(C(F())))</code>. Sobre essa árvore, assinale a afirmação CORRETA:',
+                options: [
+                    'Os nós folhas (terminais) são B, C e D; o grau da árvore é 3.',
+                    'A raiz é A (nível 0); as folhas são D, E e F (grau 0); o grau da árvore é 2 e sua altura é 2.',
+                    'O nó C possui grau 2 e é irmão de D.',
+                    'A representação não-parentetizada dessa árvore é A1B2D0E0C2F0.'
+                ],
+                correct: 1,
+                explanation: 'Analisando (A(B(D()E()))(C(F()))): A é raiz (nível 0) com 2 filhos (B e C, grau 2). B está no nível 1 com 2 filhos (D e E, grau 2). C está no nível 1 com 1 filho (F, grau 1). D, E, F estão no nível 2 sem filhos (folhas, grau 0). Maior grau = 2; maior nível = 2 (altura 2).'
+            },
+            {
+                id: 23,
+                tag: 'Aula 10 • Representação de Árvore',
+                topic: 'Árvores & ABB',
+                question: 'Qual é a representação <strong>não-parentetizada</strong> (percurso em pré-ordem seguido do grau de cada nó) da árvore <code>(A(B(D()E()))(C(F())))</code>?',
+                options: [
+                    'D0E0B2F0C1A2',
+                    'A2B2D0E0C1F0',
+                    'A2B1D0E0C2F0',
+                    'A0B1C1D2E2F2'
+                ],
+                correct: 1,
+                explanation: 'Percorrendo em Pré-Ordem (Raiz-Esq-Dir) e anotando o grau (número de filhos) de cada nó: A tem 2 filhos (A2) → B tem 2 filhos (B2) → D tem 0 (D0) → E tem 0 (E0) → C tem 1 filho (C1) → F tem 0 (F0). Resultado: A2B2D0E0C1F0.'
+            },
+            {
+                id: 24,
+                tag: 'Aula 10 • Árvore Binária de Busca',
+                topic: 'Árvores & ABB',
+                question: 'Inserindo sequencialmente os números <strong>50, 30, 70, 20, 40, 60, 80</strong> em uma Árvore Binária de Busca (ABB) inicialmente vazia, qual será a saída do percurso <strong>Em-Ordem (inOrder)</strong>?',
+                options: [
+                    '50, 30, 20, 40, 70, 60, 80',
+                    '20, 40, 30, 60, 80, 70, 50',
+                    '20, 30, 40, 50, 60, 70, 80',
+                    '80, 70, 60, 50, 40, 30, 20'
+                ],
+                correct: 2,
+                explanation: 'Propriedade fundamental da ABB: o percurso Em-Ordem (Esquerda → Raiz → Direita) sempre visita os nós em ordem estritamente CRESCENTE: 20, 30, 40, 50, 60, 70, 80.'
+            },
+            {
+                id: 25,
+                tag: 'Aula 10 • Percursos Recursivos',
+                topic: 'Árvores & ABB',
+                question: 'Para a mesma ABB anterior (Raiz 50; subárvore esquerda com 30, filhos 20 e 40; subárvore direita com 70, filhos 60 e 80), qual é a saída do percurso <strong>Pré-Ordem (preOrder)</strong>?',
+                options: [
+                    '50, 30, 20, 40, 70, 60, 80',
+                    '20, 30, 40, 50, 60, 70, 80',
+                    '20, 40, 30, 60, 80, 70, 50',
+                    '50, 70, 80, 60, 30, 40, 20'
+                ],
+                correct: 0,
+                explanation: 'No Pré-Ordem (Raiz → Esquerda → Direita): visita 50 (raiz), desce à esquerda visitando 30, depois 20, depois 40; depois vai à direita visitando 70, 60 e 80.'
+            },
+            {
+                id: 26,
+                tag: 'Aula 10 • Percursos Recursivos',
+                topic: 'Árvores & ABB',
+                question: 'E para essa mesma ABB (Raiz 50; Esquerda: 30 com filhos 20 e 40; Direita: 70 com filhos 60 e 80), qual é a saída do percurso <strong>Pós-Ordem (postOrder)</strong>?',
+                options: [
+                    '50, 30, 20, 40, 70, 60, 80',
+                    '20, 40, 30, 60, 80, 70, 50',
+                    '20, 30, 40, 50, 60, 70, 80',
+                    '30, 20, 40, 50, 70, 60, 80'
+                ],
+                correct: 1,
+                explanation: 'No Pós-Ordem (Esquerda → Direita → Raiz), a raiz de cada subárvore só é visitada POR ÚLTIMO: na subárvore esquerda visita 20, 40, depois 30; na direita visita 60, 80, depois 70; e por fim a raiz global 50.'
+            }
+        ];
+
+        // =========================================================================
+        // 3. DATA: 20 FLASHCARDS RELÂMPAGO
+        // =========================================================================
+        const FLASHCARDS_DATA = [
+            { id: 1, topic: 'Aula 01 • Conceitos', front: 'Qual a diferença entre Dado, Informação e Conhecimento?', back: 'Dado = valor bruto sem contexto. Informação = dado organizado/contextualizado. Conhecimento = aplicação da informação para tomada de decisão.' },
+            { id: 2, topic: 'Aula 02 • Arrays Java', front: 'Quais os valores padrão de um array em Java para Objetos, int e boolean?', back: 'Objetos (ex: String) = null | int = 0 | boolean = false.' },
+            { id: 3, topic: 'Aula 02 • Classe Vetor', front: 'Qual a diferença entre this.tamanho e this.elementos.length?', back: 'elementos.length é a capacidade total alocada na memória; this.tamanho é a quantidade real de elementos inseridos até o momento.' },
+            { id: 4, topic: 'Aula 02 • Classe Vetor', front: 'Como funciona o método aumentaCapacidade() na classe Vetor?', back: 'Cria um novo vetor com o dobro do tamanho (length * 2), copia todos os elementos atuais e atualiza a referência this.elementos.' },
+            { id: 5, topic: 'Aula 02 • Deslocamento', front: 'Na inserção adiciona(pos, elem), para qual lado deslocamos e como roda o for?', back: 'Deslocamos para a DIREITA, rodando o for de trás para frente (i = tamanho - 1; i >= pos; i--) para não sobrescrever dados.' },
+            { id: 6, topic: 'Aula 02 • Deslocamento', front: 'Na remoção remove(pos), para qual lado deslocamos os elementos?', back: 'Puxamos para a ESQUERDA (elementos[i] = elementos[i + 1]) de pos até tamanho - 2, e decrementamos tamanho--.' },
+            { id: 7, topic: 'Aula 03 • ArrayList', front: 'Cite 5 métodos essenciais da classe java.util.ArrayList.', back: 'add() (adiciona), get(i) (busca por índice), contains() (retorna boolean), indexOf() (retorna índice ou -1), remove() e size().' },
+            { id: 8, topic: 'Aula 04 • Pilhas', front: 'O que significa a sigla LIFO e quais os 3 métodos principais de uma Pilha?', back: 'LIFO = Last In, First Out (Último a Entrar, Primeiro a Sair). Métodos: empilha (push), desempilha (pop) e topo (peek).' },
+            { id: 9, topic: 'Aula 04 • Ponteiro Pilha', front: 'Se pointer inicia em -1 na Pilha, qual a linha exata para empilhar i em head?', back: 'head[++pointer] = i; (Pré-incremento: soma 1 primeiro para virar índice 0 e depois atribui).' },
+            { id: 10, topic: 'Aula 05 • Filas', front: 'O que significa FIFO e de qual índice o método desenfileira() remove?', back: 'FIFO = First In, First Out (Primeiro a Entrar, Primeiro a Sair). Remove sempre do início (índice 0) e desloca os demais.' },
+            { id: 11, topic: 'Aula 05 • Pegadinha Java', front: 'Por que "Queue<T> f = new Queue<>();" dá erro de compilação em Java?', back: 'Porque Queue é uma INTERFACE! Para instanciar, use uma classe concreta: Queue<T> f = new LinkedList<>();' },
+            { id: 12, topic: 'Aula 05 • Prioridade', front: 'Qual interface os elementos precisam implementar na FilaComPrioridade?', back: 'Comparable<T> (sobrescrevendo o método compareTo para ordenar a inserção).' },
+            { id: 13, topic: 'Aula 06 • Ordenação', front: 'Qual a complexidade Big-O (Melhor, Médio e Pior) do Selection Sort?', back: 'O(n²) em TODOS os casos! Mesmo ordenado, ele varre todo o restante do vetor buscando o índice do menor elemento.' },
+            { id: 14, topic: 'Aula 06 • Ordenação', front: 'Qual a analogia e a complexidade do Insertion Sort?', back: 'Analogia: cartas de baralho (desloca maiores para a direita). Melhor caso: O(n); Médio e Pior caso: O(n²).' },
+            { id: 15, topic: 'Aula 06 • Ordenação', front: 'Qual a estratégia e complexidade do Quick Sort?', back: 'Divisão e Conquista (escolha de Pivô + particionamento + recursividade). Melhor/Médio: O(n log n); Pior caso: O(n²).' },
+            { id: 16, topic: 'Aula 07 • Listas Simples', front: 'Quais os atributos de No<T> e de ListaEncadeada<T>?', back: 'No<T>: elemento e proximo. ListaEncadeada<T>: inicio, fim e tamanho.' },
+            { id: 17, topic: 'Aula 08 • Remoção Lista', front: 'Como remover o último elemento de uma Lista Encadeada Simples?', back: 'Percorrer do inicio até o penúltimo nó, fazer penultimo.setProximo(null) e atualizar fim = penultimo.' },
+            { id: 18, topic: 'Aula 09 • Lista Dupla', front: 'Quais os 3 campos do NoDuplo e qual sua principal vantagem?', back: 'Campos: anterior, dado e proximo. Vantagem: navegação bidirecional (frente e trás) e remoção O(1) do fim.' },
+            { id: 19, topic: 'Aula 10 • Árvores', front: 'O que é uma Folha (nó terminal) e qual é o seu Grau?', back: 'Folha é um nó que não possui filhos. Seu grau é sempre 0.' },
+            { id: 20, topic: 'Aula 10 • Percursos ABB', front: 'Quais são as ordens de visitação dos percursos Pré-Ordem, Em-Ordem e Pós-Ordem?', back: 'Pré: Raiz-Esq-Dir | Em: Esq-Raiz-Dir (gera ordem crescente na ABB!) | Pós: Esq-Dir-Raiz.' }
+        ];
+
+        // =========================================================================
+        // 4. DATA: COLA DE CÓDIGO JAVA (SLIDES PROF. BENOSSI)
+        // =========================================================================
+        const CODE_SNIPPETS = [
+            {
+                id: 'code-aumenta',
+                category: 'vetor',
+                title: 'Vetor: aumentaCapacidade() e adiciona(posicao, elemento)',
+                badge: 'Aula 02',
+                description: 'Dobra a capacidade do array quando cheio e desloca elementos para a direita na inserção por posição.',
+                code: `// Método privado chamado antes de qualquer inserção
+private void aumentaCapacidade() {
+    if (this.tamanho == this.elementos.length) {
+        // Cria novo vetor com o DOBRO da capacidade atual
+        T[] elementosNovos = (T[]) new Object[this.elementos.length * 2];
+        for (int i = 0; i < this.elementos.length; i++) {
+            elementosNovos[i] = this.elementos[i];
+        }
+        this.elementos = elementosNovos; // Atualiza referência
+    }
+}
+
+// Adiciona elemento em qualquer posição válida deslocando para a DIREITA
+public boolean adiciona(int posicao, T elemento) {
+    if (!(posicao >= 0 && posicao < tamanho)) {
+        throw new IllegalArgumentException("Posição inválida");
+    }
+    this.aumentaCapacidade();
+
+    // IMPORTANTE: Laço roda de trás para frente para não sobrescrever dados!
+    for (int i = this.tamanho - 1; i >= posicao; i--) {
+        this.elementos[i + 1] = this.elementos[i];
+    }
+    this.elementos[posicao] = elemento;
+    this.tamanho++;
+    return true;
+}`
+            },
+            {
+                id: 'code-remove-vetor',
+                category: 'vetor',
+                title: 'Vetor: remove(int posicao) (Questão Clássica de Prova!)',
+                badge: 'Aula 02 & Esquenta',
+                description: 'Remove o elemento da posição informada puxando os elementos seguintes para a esquerda.',
+                code: `public void remove(int posicao) {
+    // Valida se a posição existe dentro dos elementos reais
+    if (!(posicao >= 0 && posicao < tamanho)) {
+        throw new IllegalArgumentException("Posição inválida");
+    }
+
+    // Desloca elementos da direita para a ESQUERDA
+    for (int i = posicao; i < this.tamanho - 1; i++) {
+        this.elementos[i] = this.elementos[i + 1];
+    }
+
+    this.tamanho--; // Reduz o tamanho real do vetor
+    this.elementos[this.tamanho] = null; // Limpa referência residual (GC)
+}`
+            },
+            {
+                id: 'code-pilha',
+                category: 'pilha-fila',
+                title: 'Pilha<T>: empilha (push), topo (peek) e desempilha (pop)',
+                badge: 'Aula 04',
+                description: 'Implementação estática LIFO herdando de EstruturaEstatica<T>.',
+                code: `public class Pilha<T> extends EstruturaEstatica<T> {
+
+    public void empilha(T elemento) {
+        super.adiciona(elemento); // Insere sempre no topo (fim do vetor)
+    }
+
+    public T topo() {
+        if (this.estaVazia()) {
+            return null;
+        }
+        return this.elementos[tamanho - 1]; // Apenas espia o topo
+    }
+
+    public T desempilha() {
+        if (this.estaVazia()) {
+            return null;
+        }
+        // Retorna o elemento do topo e decrementa o tamanho
+        return this.elementos[--tamanho];
+    }
+}`
+            },
+            {
+                id: 'code-fila',
+                category: 'pilha-fila',
+                title: 'Fila<T>: enfileira, espiar e desenfileira + Queue Java',
+                badge: 'Aula 05',
+                description: 'Implementação FIFO e sintaxe correta da interface Queue<T> em Java.',
+                code: `public class Fila<T> extends EstruturaEstatica<T> {
+
+    public void enfileira(T elemento) {
+        this.adiciona(elemento); // Insere no final da fila
+    }
+
+    public T espiar() {
+        if (this.estaVazia()) return null;
+        return this.elementos[0]; // Primeiro da fila (índice 0)
+    }
+
+    public T desenfileira() {
+        final int POS = 0;
+        if (this.estaVazia()) return null;
+
+        T elementoRemovido = this.elementos[POS];
+        this.remove(POS); // Remove índice 0 e desloca todos para esquerda
+        return elementoRemovido;
+    }
+}
+
+// PEGADINHA JAVA: Queue é Interface! Instancie com LinkedList:
+// Queue<String> fila = new LinkedList<>();`
+            },
+            {
+                id: 'code-bubble',
+                category: 'ordenacao',
+                title: 'Ordenação: Bubble Sort (Bolha)',
+                badge: 'Aula 06',
+                description: 'Compara elementos adjacentes e realiza trocas empurrando os maiores para o fim.',
+                code: `public static void bubbleSort(int[] vetor) {
+    int aux;
+    for (int i = 0; i < vetor.length - 1; i++) {
+        for (int j = 0; j < vetor.length - 1 - i; j++) {
+            if (vetor[j] > vetor[j + 1]) {
+                // Troca elementos vizinhos
+                aux = vetor[j];
+                vetor[j] = vetor[j + 1];
+                vetor[j + 1] = aux;
+            }
+        }
+    }
+}`
+            },
+            {
+                id: 'code-insertion',
+                category: 'ordenacao',
+                title: 'Ordenação: Insertion Sort (Inserção)',
+                badge: 'Aula 06',
+                description: 'Analogia das cartas de baralho: desloca elementos maiores para a direita e encaixa o atual.',
+                code: `public static void insertionSort(int[] vetor) {
+    int j, chave;
+    for (int i = 1; i < vetor.length; i++) {
+        chave = vetor[i]; // Carta atual a ser posicionada
+        j = i - 1;
+
+        // Desloca elementos maiores que a chave para a direita
+        while (j >= 0 && vetor[j] > chave) {
+            vetor[j + 1] = vetor[j];
+            j--;
+        }
+        vetor[j + 1] = chave; // Encaixa na posição ordenada
+    }
+}`
+            },
+            {
+                id: 'code-selection',
+                category: 'ordenacao',
+                title: 'Ordenação: Selection Sort (Seleção)',
+                badge: 'Aula 06',
+                description: 'Busca o índice do menor elemento e troca com a posição fixa. Sempre O(n²).',
+                code: `public static void selectionSort(int[] vetor) {
+    for (int fixo = 0; fixo < vetor.length - 1; fixo++) {
+        int menor = fixo; // Assume que o atual é o menor
+
+        for (int i = fixo + 1; i < vetor.length; i++) {
+            if (vetor[i] < vetor[menor]) {
+                menor = i; // Guarda o ÍNDICE do menor encontrado
+            }
+        }
+        // Realiza apenas uma troca ao final da varredura
+        if (menor != fixo) {
+            int aux = vetor[fixo];
+            vetor[fixo] = vetor[menor];
+            vetor[menor] = aux;
+        }
+    }
+}`
+            },
+            {
+                id: 'code-quick',
+                category: 'ordenacao',
+                title: 'Ordenação: Quick Sort (Divisão e Conquista)',
+                badge: 'Aula 06',
+                description: 'Particiona o vetor em torno de um pivô e ordena recursivamente as metades.',
+                code: `public static void quickSort(int[] vetor, int inicio, int fim) {
+    if (inicio < fim) {
+        int posicaoPivo = separar(vetor, inicio, fim);
+        quickSort(vetor, inicio, posicaoPivo - 1); // Sublista esquerda
+        quickSort(vetor, posicaoPivo + 1, fim);    // Sublista direita
+    }
+}
+
+private static int separar(int[] vetor, int inicio, int fim) {
+    int pivo = vetor[inicio];
+    int i = inicio + 1, f = fim;
+    while (i <= f) {
+        if (vetor[i] <= pivo) i++;
+        else if (pivo < vetor[f]) f--;
+        else {
+            int troca = vetor[i];
+            vetor[i] = vetor[f];
+            vetor[f] = troca;
+            i++;
+            f--;
+        }
+    }
+    vetor[inicio] = vetor[f];
+    vetor[f] = pivo;
+    return f;
+}`
+            },
+            {
+                id: 'code-lista-simples',
+                category: 'listas',
+                title: 'Lista Encadeada Simples: No<T> e Remoção (Início, Meio, Fim)',
+                badge: 'Aulas 07 & 08',
+                description: 'Estrutura do nó simples e lógica dos 3 casos de remoção.',
+                code: `public class No<T> {
+    private T elemento;
+    private No<T> proximo;
+    // Construtores, Getters e Setters...
+}
+
+// Remoção do INÍCIO da Lista Encadeada Simples:
+public T removeInicio() {
+    if (this.tamanho == 0) throw new RuntimeException("Lista vazia");
+    T removido = this.inicio.getElemento();
+    this.inicio = this.inicio.getProximo();
+    this.tamanho--;
+    if (this.tamanho == 0) {
+        this.fim = null; // Se esvaziou, fim também vira null
+    }
+    return removido;
+}
+
+// Remoção do FIM (precisa achar o penúltimo nó):
+public T removeFinal() {
+    if (this.tamanho == 0) throw new RuntimeException("Lista vazia");
+    if (this.tamanho == 1) return this.removeInicio();
+
+    No<T> penultimo = this.inicio;
+    for (int i = 0; i < this.tamanho - 2; i++) {
+        penultimo = penultimo.getProximo();
+    }
+    T removido = this.fim.getElemento();
+    penultimo.setProximo(null);
+    this.fim = penultimo;
+    this.tamanho--;
+    return removido;
+}`
+            },
+            {
+                id: 'code-no-duplo',
+                category: 'listas',
+                title: 'Lista Duplamente Encadeada: Classe NoDuplo<T>',
+                badge: 'Aula 09',
+                description: 'Nó com referências anterior e próximo para navegação bidirecional.',
+                code: `public class NoDuplo<T> {
+    private NoDuplo<T> anterior;
+    private T dado;
+    private NoDuplo<T> proximo;
+
+    public NoDuplo(T dado) {
+        this.dado = dado;
+        this.anterior = null;
+        this.proximo = null;
+    }
+    // Getters e Setters para anterior, dado e proximo...
+}`
+            },
+            {
+                id: 'code-arvore',
+                category: 'arvore',
+                title: 'Árvore Binária: Percursos Recursivos (Pré, Em e Pós-Ordem)',
+                badge: 'Aula 10',
+                description: 'Implementação recursiva dos 3 percursos clássicos de Árvore Binária.',
+                code: `// 1. PRÉ-ORDEM: Raiz -> Esquerda -> Direita
+public void preOrder(NoArvore no) {
+    if (no != null) {
+        System.out.print(no.valor + " ");
+        preOrder(no.esquerda);
+        preOrder(no.direita);
+    }
+}
+
+// 2. EM-ORDEM: Esquerda -> Raiz -> Direita (Ordenado na ABB!)
+public void inOrder(NoArvore no) {
+    if (no != null) {
+        inOrder(no.esquerda);
+        System.out.print(no.valor + " ");
+        inOrder(no.direita);
+    }
+}
+
+// 3. PÓS-ORDEM: Esquerda -> Direita -> Raiz
+public void postOrder(NoArvore no) {
+    if (no != null) {
+        postOrder(no.esquerda);
+        postOrder(no.direita);
+        System.out.print(no.valor + " ");
+    }
+}`
+            }
+        ];
+
+        // =========================================================================
+        // 5. STATE MANAGEMENT & LOCALSTORAGE PERSISTENCE
+        // =========================================================================
+        const STORAGE_KEY = 'modo_busao_ed_java_v1';
+
+        let appState = {
+            theme: 'dark',
+            activeTab: 'guia',
+            studiedLessons: {}, // { aula01: true, ... }
+            quizAnswers: {},    // { 1: 2, ... }
+            quizMode: 'treino', // 'treino' | 'simulado'
+            quizSubmitted: false,
+            filterWrongOnly: false,
+            flashcardStatus: {}, // { 1: 'dominei' | 'revisar' }
+        };
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    appState = { ...appState, ...parsed };
+                }
+            } catch (e) {
+                console.warn('Erro ao ler localStorage:', e);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                updateGlobalProgress();
+            } catch (e) {
+                console.warn('Erro ao salvar localStorage:', e);
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-900 text-white border-slate-700',
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                warn: 'bg-amber-500 text-slate-950 border-amber-400',
+                error: 'bg-rose-600 text-white border-rose-500'
+            };
+            toast.className = `px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        // =========================================================================
+        // 6. THEME & GLOBAL PROGRESS
+        // =========================================================================
+        function applyTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            if (appState.theme === 'dark') {
+                html.classList.add('dark');
+                icon.setAttribute('data-lucide', 'sun');
+            } else {
+                html.classList.remove('dark');
+                icon.setAttribute('data-lucide', 'moon');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleTheme() {
+            appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+            applyTheme();
+            saveState();
+        }
+
+        function updateGlobalProgress() {
+            // Total items: 7 lesson modules + 26 quiz questions + 20 flashcards = 53 milestones
+            const lessonsDone = Object.values(appState.studiedLessons).filter(Boolean).length;
+            const quizDone = Object.keys(appState.quizAnswers).length;
+            const fcDone = Object.values(appState.flashcardStatus).filter(s => s === 'dominei').length;
+
+            const total = LESSONS_DATA.length + QUIZ_QUESTIONS.length + FLASHCARDS_DATA.length;
+            const current = lessonsDone + quizDone + fcDone;
+            const pct = Math.min(100, Math.round((current / total) * 100));
+
+            document.getElementById('global-progress-bar').style.width = `${pct}%`;
+            document.getElementById('header-progress-text').textContent = `${pct}% Concluído`;
+            document.getElementById('mobile-progress-text').textContent = `${pct}%`;
+        }
+
+        // =========================================================================
+        // 7. TAB NAVIGATION
+        // =========================================================================
+        function switchTab(tabName) {
+            appState.activeTab = tabName;
+            saveState();
+
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(`section-${tabName}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.className = 'nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+            });
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            if (activeBtn) {
+                activeBtn.className = 'nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-amber-500 text-slate-950 shadow-sm';
+            }
+
+            if (tabName === 'simulador') {
+                renderBST();
+            }
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                MathJax.typesetPromise();
+            }
+        }
+
+        // =========================================================================
+        // 8. SECTION 1 RENDERER: LESSONS GUIDE
+        // =========================================================================
+        function renderLessons() {
+            const container = document.getElementById('lessons-container');
+            const search = document.getElementById('lesson-search').value.toLowerCase().trim();
+            const filter = document.getElementById('lesson-filter').value;
+
+            const filtered = LESSONS_DATA.filter(item => {
+                const matchCat = filter === 'all' || item.category === filter;
+                const haystack = `${item.badge} ${item.title} ${item.summary} ${item.points.join(' ')} ${item.trap}`.toLowerCase();
+                const matchSearch = !search || haystack.includes(search);
+                return matchCat && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500">Nenhuma aula encontrada para esse filtro.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map((lesson, idx) => {
+                const isStudied = !!appState.studiedLessons[lesson.id];
+                const tableHtml = lesson.table ? `
+                    <div class="overflow-x-auto my-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                        <table class="w-full text-left text-xs sm:text-sm">
+                            <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">
+                                <tr>
+                                    ${lesson.table.headers.map(h => `<th class="px-3 py-2.5 whitespace-nowrap">${h}</th>`).join('')}
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                                ${lesson.table.rows.map(row => `
+                                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                        ${row.map((cell, cIdx) => `<td class="px-3 py-2.5 ${cIdx === 0 ? 'font-bold' : ''}">${cell}</td>`).join('')}
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                ` : '';
+
+                return `
+                <article class="lesson-card rounded-2xl bg-white dark:bg-slate-900 border ${isStudied ? 'border-emerald-500/60' : 'border-slate-200 dark:border-slate-800'} shadow-sm overflow-hidden transition">
+                    <!-- Card Header -->
+                    <div onclick="toggleLessonBody('${lesson.id}')" class="p-4 cursor-pointer flex items-start sm:items-center justify-between gap-3 select-none hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">${lesson.badge}</span>
+                                ${isStudied ? `<span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Estudado</span>` : ''}
+                            </div>
+                            <h3 class="text-base sm:text-lg font-extrabold leading-snug">${lesson.title}</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">${lesson.summary}</p>
+                        </div>
+                        <div class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">
+                            <i id="chevron-${lesson.id}" data-lucide="chevron-down" class="w-5 h-5 transition-transform duration-200 ${idx === 0 ? 'rotate-180' : ''}"></i>
+                        </div>
+                    </div>
+
+                    <!-- Expandable Body -->
+                    <div id="body-${lesson.id}" class="lesson-body ${idx === 0 ? '' : 'hidden'} px-4 pb-4 pt-1 border-t border-slate-100 dark:border-slate-800/80 space-y-3.5">
+                        <!-- Professor Analogy -->
+                        <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs sm:text-sm text-sky-900 dark:text-sky-200 flex gap-2.5">
+                            <i data-lucide="lightbulb" class="w-5 h-5 text-sky-500 shrink-0 mt-0.5"></i>
+                            <div><strong>Analogia do Professor:</strong> ${lesson.analogy}</div>
+                        </div>
+
+                        <!-- Bullet Points -->
+                        <ul class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                            ${lesson.points.map(pt => `
+                                <li class="flex items-start gap-2">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 shrink-0"></span>
+                                    <span>${pt}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+
+                        ${tableHtml}
+
+                        <!-- Pegadinha de Prova Alert -->
+                        <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs sm:text-sm text-rose-900 dark:text-rose-200 flex gap-2.5">
+                            <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-500 shrink-0 mt-0.5"></i>
+                            <div><strong>Pegadinha de Prova:</strong> ${lesson.trap}</div>
+                        </div>
+
+                        <!-- Mark as Studied Button -->
+                        <div class="pt-1 flex justify-end">
+                            <button onclick="toggleStudiedLesson('${lesson.id}')" class="px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${isStudied ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-200'}">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                ${isStudied ? 'Aula Concluída ✓' : 'Marcar como Estudada'}
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                MathJax.typesetPromise();
+            }
+        }
+
+        function toggleLessonBody(id) {
+            const body = document.getElementById(`body-${id}`);
+            const chev = document.getElementById(`chevron-${id}`);
+            if (!body) return;
+            const isHidden = body.classList.contains('hidden');
+            body.classList.toggle('hidden');
+            if (chev) chev.classList.toggle('rotate-180', isHidden);
+        }
+
+        function expandAllLessons(expand) {
+            document.querySelectorAll('.lesson-body').forEach(el => {
+                el.classList.toggle('hidden', !expand);
+            });
+            document.querySelectorAll('[id^="chevron-"]').forEach(el => {
+                el.classList.toggle('rotate-180', expand);
+            });
+        }
+
+        function filterLessons() {
+            renderLessons();
+        }
+
+        function toggleStudiedLesson(id) {
+            appState.studiedLessons[id] = !appState.studiedLessons[id];
+            saveState();
+            renderLessons();
+            if (appState.studiedLessons[id]) {
+                showToast('Aula marcada como estudada! Progresso atualizado.', 'success');
+            }
+        }
+
+        // =========================================================================
+        // 9. SECTION 2 RENDERER: SIMULADO OFICIAL & ESQUENTA (26 QUESTÕES)
+        // =========================================================================
+        let timerInterval = null;
+        let secondsRemaining = 45 * 60;
+
+        function setQuizMode(mode) {
+            appState.quizMode = mode;
+            appState.quizSubmitted = false;
+            saveState();
+
+            const btnTreino = document.getElementById('btn-mode-treino');
+            const btnSimulado = document.getElementById('btn-mode-simulado');
+            const timerBox = document.getElementById('quiz-timer-box');
+            const btnFinish = document.getElementById('btn-finish-simulado');
+
+            if (mode === 'treino') {
+                btnTreino.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+                btnSimulado.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition';
+                timerBox.classList.add('hidden');
+                timerBox.classList.remove('flex');
+                btnFinish.classList.add('hidden');
+                stopTimer();
+            } else {
+                btnSimulado.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 shadow-sm transition';
+                btnTreino.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition';
+                timerBox.classList.remove('hidden');
+                timerBox.classList.add('flex');
+                btnFinish.classList.remove('hidden');
+                startTimer();
+                showToast('Modo Simulado iniciado! 45 minutos no relógio.', 'warn');
+            }
+            renderQuiz();
+        }
+
+        function startTimer() {
+            stopTimer();
+            secondsRemaining = 45 * 60;
+            updateTimerDisplay();
+            timerInterval = setInterval(() => {
+                secondsRemaining--;
+                updateTimerDisplay();
+                if (secondsRemaining <= 0) {
+                    stopTimer();
+                    finishTimedSimulado();
+                    showToast('Tempo esgotado! Prova entregue automaticamente.', 'error');
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function updateTimerDisplay() {
+            const mins = String(Math.floor(secondsRemaining / 60)).padStart(2, '0');
+            const secs = String(secondsRemaining % 60).padStart(2, '0');
+            document.getElementById('quiz-timer-display').textContent = `${mins}:${secs}`;
+        }
+
+        function finishTimedSimulado() {
+            appState.quizSubmitted = true;
+            stopTimer();
+            saveState();
+            renderQuiz();
+            showToast('Simulado corrigido! Confira sua nota por tópico abaixo.', 'success');
+        }
+
+        function selectOption(qId, optIndex) {
+            if (appState.quizMode === 'simulado' && appState.quizSubmitted) return;
+            if (appState.quizMode === 'treino' && appState.quizAnswers[qId] !== undefined) return;
+
+            appState.quizAnswers[qId] = optIndex;
+            saveState();
+            renderQuiz();
+        }
+
+        function filterWrongQuestions() {
+            appState.filterWrongOnly = !appState.filterWrongOnly;
+            const btn = document.getElementById('btn-filter-wrong');
+            if (appState.filterWrongOnly) {
+                // Clear wrong answers so user can re-attempt them
+                QUIZ_QUESTIONS.forEach(q => {
+                    if (appState.quizAnswers[q.id] !== undefined && appState.quizAnswers[q.id] !== q.correct) {
+                        delete appState.quizAnswers[q.id];
+                    }
+                });
+                saveState();
+                btn.textContent = 'Mostrar Todas as Questões';
+                showToast('Exibindo apenas questões para refazer!', 'info');
+            }
+            renderQuiz();
+        }
+
+        function resetQuiz() {
+            appState.quizAnswers = {};
+            appState.quizSubmitted = false;
+            appState.filterWrongOnly = false;
+            saveState();
+            if (appState.quizMode === 'simulado') startTimer();
+            renderQuiz();
+            showToast('Simulado zerado!', 'info');
+        }
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            let correctCount = 0;
+            let wrongCount = 0;
+            const topicStats = {};
+
+            QUIZ_QUESTIONS.forEach(q => {
+                if (!topicStats[q.topic]) topicStats[q.topic] = { total: 0, correct: 0 };
+                topicStats[q.topic].total++;
+
+                const ans = appState.quizAnswers[q.id];
+                if (ans !== undefined) {
+                    if (ans === q.correct) {
+                        correctCount++;
+                        topicStats[q.topic].correct++;
+                    } else {
+                        wrongCount++;
+                    }
+                }
+            });
+
+            const answeredCount = Object.keys(appState.quizAnswers).length;
+            const showFeedbackGlobal = appState.quizMode === 'treino' || appState.quizSubmitted;
+
+            document.getElementById('stat-answered').textContent = `${answeredCount}/${QUIZ_QUESTIONS.length}`;
+            document.getElementById('stat-correct').textContent = showFeedbackGlobal ? correctCount : '—';
+            document.getElementById('stat-wrong').textContent = showFeedbackGlobal ? wrongCount : '—';
+
+            const wrongBtn = document.getElementById('btn-filter-wrong');
+            if (showFeedbackGlobal && wrongCount > 0 && !appState.filterWrongOnly) {
+                wrongBtn.classList.remove('hidden');
+                document.getElementById('wrong-count-badge').textContent = wrongCount;
+            } else if (!appState.filterWrongOnly) {
+                wrongBtn.classList.add('hidden');
+            }
+
+            // Render Topic Breakdown if feedback is visible and at least 1 answered
+            const breakdownEl = document.getElementById('topic-breakdown');
+            if (showFeedbackGlobal && answeredCount > 0) {
+                breakdownEl.classList.remove('hidden');
+                breakdownEl.innerHTML = Object.entries(topicStats).map(([topic, st]) => {
+                    const pct = Math.round((st.correct / st.total) * 100);
+                    return `
+                        <div class="p-2 rounded-xl bg-slate-800/90 border border-slate-700">
+                            <span class="block text-[10px] text-slate-400 truncate">${topic}</span>
+                            <span class="font-extrabold ${pct >= 70 ? 'text-emerald-400' : 'text-amber-400'}">${st.correct}/${st.total} (${pct}%)</span>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                breakdownEl.classList.add('hidden');
+            }
+
+            const questionsToRender = appState.filterWrongOnly
+                ? QUIZ_QUESTIONS.filter(q => appState.quizAnswers[q.id] === undefined || appState.quizAnswers[q.id] !== q.correct)
+                : QUIZ_QUESTIONS;
+
+            const letters = ['A', 'B', 'C', 'D'];
+
+            container.innerHTML = questionsToRender.map((q, index) => {
+                const userAns = appState.quizAnswers[q.id];
+                const isAnswered = userAns !== undefined;
+                const reveal = isAnswered && (appState.quizMode === 'treino' || appState.quizSubmitted);
+
+                return `
+                <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold ${q.tag.includes('Esquenta') ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${q.tag}</span>
+                        <span class="text-[11px] font-bold text-slate-400">Questão #${q.id}</span>
+                    </div>
+
+                    <div class="text-sm sm:text-base font-bold leading-relaxed text-slate-900 dark:text-slate-100">
+                        ${q.question}
+                    </div>
+
+                    <div class="space-y-2">
+                        ${q.options.map((opt, optIdx) => {
+                            let btnStyle = 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-amber-500';
+                            let badgeStyle = 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
+
+                            if (!reveal && userAns === optIdx) {
+                                btnStyle = 'bg-amber-500/15 border-amber-500 text-amber-900 dark:text-amber-200';
+                                badgeStyle = 'bg-amber-500 text-slate-950';
+                            } else if (reveal) {
+                                if (optIdx === q.correct) {
+                                    btnStyle = 'bg-emerald-500/15 border-emerald-500 text-emerald-950 dark:text-emerald-200';
+                                    badgeStyle = 'bg-emerald-600 text-white';
+                                } else if (userAns === optIdx && userAns !== q.correct) {
+                                    btnStyle = 'bg-rose-500/15 border-rose-500 text-rose-950 dark:text-rose-200';
+                                    badgeStyle = 'bg-rose-600 text-white';
+                                } else {
+                                    btnStyle = 'opacity-60 bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800';
+                                }
+                            }
+
+                            return `
+                            <button onclick="selectOption(${q.id}, ${optIdx})" class="w-full text-left p-3 rounded-xl border-2 transition flex items-start gap-3 text-xs sm:text-sm font-medium ${btnStyle}">
+                                <span class="w-6 h-6 rounded-lg font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5 ${badgeStyle}">${letters[optIdx]}</span>
+                                <span class="leading-snug">${opt}</span>
+                            </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    ${reveal ? `
+                        <div class="p-3.5 rounded-xl ${userAns === q.correct ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200' : 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-200'} border text-xs sm:text-sm leading-relaxed">
+                            <strong class="block mb-1">${userAns === q.correct ? '✅ Resposta Correta!' : `❌ Alternativa Correta: ${letters[q.correct]}`}</strong>
+                            ${q.explanation}
+                        </div>
+                    ` : ''}
+                </div>
+                `;
+            }).join('');
+
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                MathJax.typesetPromise();
+            }
+        }
+
+        // =========================================================================
+        // 10. SECTION 3: VISUAL SIMULATOR (PILHA, FILA & ÁRVORE ABB)
+        // =========================================================================
+        let simStack = ['A', 'B'];
+        const MAX_SIM_CAP = 5;
+
+        function renderSimStack() {
+            const container = document.getElementById('stack-visual');
+            const badge = document.getElementById('stack-pointer-badge');
+            const pointerVal = simStack.length - 1;
+            badge.textContent = `pointer = ${pointerVal}`;
+
+            if (simStack.length === 0) {
+                container.innerHTML = `<div class="text-center text-xs text-slate-400 py-8 font-mono">[ Pilha Vazia ]</div>`;
+                return;
+            }
+
+            container.innerHTML = simStack.map((val, idx) => {
+                const isTop = idx === simStack.length - 1;
+                return `
+                <div class="block-enter px-3 py-2 rounded-xl font-mono text-xs font-extrabold flex items-center justify-between border-2 ${isTop ? 'bg-indigo-600 text-white border-indigo-400 shadow-md' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700'}">
+                    <span class="opacity-70">[${idx}]</span>
+                    <span class="text-sm">${val}</span>
+                    <span class="text-[10px] uppercase px-1.5 py-0.5 rounded ${isTop ? 'bg-white/20' : 'opacity-0'}">TOPO</span>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function simStackPush() {
+            const input = document.getElementById('stack-input');
+            let val = input.value.trim().toUpperCase();
+            if (!val) {
+                val = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+            }
+            if (simStack.length >= MAX_SIM_CAP) {
+                showToast('Stack Overflow visual! Capacidade máxima (5) atingida.', 'error');
+                return;
+            }
+            simStack.push(val);
+            input.value = '';
+            renderSimStack();
+            document.getElementById('stack-log').textContent = `empilha("${val}") -> head[++pointer] = "${val}" (índice ${simStack.length - 1})`;
+        }
+
+        function simStackPop() {
+            if (simStack.length === 0) {
+                showToast('Pilha já está vazia! desempilha() retorna null.', 'warn');
+                document.getElementById('stack-log').textContent = `desempilha() -> null (Pilha vazia)`;
+                return;
+            }
+            const removed = simStack.pop();
+            renderSimStack();
+            document.getElementById('stack-log').textContent = `desempilha() -> removeu "${removed}" do topo! Novo topo: ${simStack.length ? simStack[simStack.length - 1] : 'null'}`;
+        }
+
+        // --- QUEUE SIMULATOR ---
+        let simQueue = ['P1', 'P2'];
+
+        function renderSimQueue() {
+            const container = document.getElementById('queue-visual');
+            const badge = document.getElementById('queue-size-badge');
+            badge.textContent = `tamanho = ${simQueue.length}`;
+
+            if (simQueue.length === 0) {
+                container.innerHTML = `<div class="w-full text-center text-xs text-slate-400 font-mono">[ Fila Vazia ]</div>`;
+                return;
+            }
+
+            container.innerHTML = simQueue.map((val, idx) => {
+                const isFirst = idx === 0;
+                return `
+                <div class="block-enter min-w-[68px] px-3 py-2.5 rounded-xl font-mono text-xs font-extrabold flex flex-col items-center border-2 shrink-0 ${isFirst ? 'bg-emerald-600 text-white border-emerald-400 shadow-md' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700'}">
+                    <span class="text-[10px] opacity-75">[${idx}]</span>
+                    <span class="text-sm my-0.5">${val}</span>
+                    <span class="text-[9px] uppercase ${isFirst ? 'bg-white/20 px-1 rounded' : 'opacity-0'}">INÍCIO</span>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function simQueueEnqueue() {
+            const input = document.getElementById('queue-input');
+            let val = input.value.trim().toUpperCase();
+            if (!val) {
+                val = 'P' + (Math.floor(Math.random() * 89) + 10);
+            }
+            if (simQueue.length >= MAX_SIM_CAP) {
+                showToast('Capacidade visual (5) atingida! Desenfileire alguém primeiro.', 'warn');
+                return;
+            }
+            simQueue.push(val);
+            input.value = '';
+            renderSimQueue();
+            document.getElementById('queue-log').textContent = `enfileira("${val}") -> inserido no fim (índice ${simQueue.length - 1}).`;
+        }
+
+        function simQueueDequeue() {
+            if (simQueue.length === 0) {
+                showToast('Fila vazia! desenfileira() retorna null.', 'warn');
+                document.getElementById('queue-log').textContent = `desenfileira() -> null (Fila vazia)`;
+                return;
+            }
+            const removed = simQueue.shift();
+            renderSimQueue();
+            document.getElementById('queue-log').textContent = `desenfileira() -> removeu "${removed}" do índice [0] e deslocou os restantes à esquerda!`;
+        }
+
+        // --- BINARY SEARCH TREE (ABB) SIMULATOR ---
+        class BSTNode {
+            constructor(val) {
+                this.val = val;
+                this.left = null;
+                this.right = null;
+            }
+        }
+
+        let bstRoot = null;
+        let traversalAnimTimeout = [];
+
+        function insertBST(root, val) {
+            if (!root) return new BSTNode(val);
+            if (val < root.val) root.left = insertBST(root.left, val);
+            else if (val > root.val) root.right = insertBST(root.right, val);
+            return root;
+        }
+
+        function resetBST() {
+            clearTraversalAnim();
+            bstRoot = null;
+            [50, 30, 70, 20, 40, 60, 80].forEach(n => {
+                bstRoot = insertBST(bstRoot, n);
+            });
+            document.getElementById('traversal-output').textContent = 'Árvore padrão restaurada (50, 30, 70, 20, 40, 60, 80).';
+            renderBST();
+        }
+
+        function insertBSTFromInput() {
+            const input = document.getElementById('bst-input');
+            const val = parseInt(input.value, 10);
+            if (isNaN(val) || val < 1 || val > 99) {
+                showToast('Digite um número inteiro entre 1 e 99.', 'warn');
+                return;
+            }
+            clearTraversalAnim();
+            bstRoot = insertBST(bstRoot, val);
+            input.value = '';
+            renderBST();
+            showToast(`Nó ${val} inserido na ABB!`, 'success');
+        }
+
+        function renderBST(activeVal = null, visitedSet = new Set()) {
+            const svg = document.getElementById('bst-svg');
+            if (!bstRoot) {
+                svg.innerHTML = '';
+                return;
+            }
+
+            const lines = [];
+            const circles = [];
+
+            function traverseDraw(node, x, y, dx, depth) {
+                if (!node || depth > 3) return;
+                const nextY = y + 68;
+                const nextDx = dx * 0.52;
+
+                if (node.left && depth < 3) {
+                    const lx = x - dx;
+                    lines.push(`<line x1="${x}" y1="${y}" x2="${lx}" y2="${nextY}" stroke="#64748b" stroke-width="2.5" />`);
+                    traverseDraw(node.left, lx, nextY, nextDx, depth + 1);
+                }
+                if (node.right && depth < 3) {
+                    const rx = x + dx;
+                    lines.push(`<line x1="${x}" y1="${y}" x2="${rx}" y2="${nextY}" stroke="#64748b" stroke-width="2.5" />`);
+                    traverseDraw(node.right, rx, nextY, nextDx, depth + 1);
+                }
+
+                const isCurrent = node.val === activeVal;
+                const isVisited = visitedSet.has(node.val);
+
+                let fill = '#1e293b';
+                let stroke = '#f59e0b';
+                let textFill = '#ffffff';
+
+                if (isCurrent) {
+                    fill = '#10b981';
+                    stroke = '#a7f3d0';
+                } else if (isVisited) {
+                    fill = '#0284c7';
+                    stroke = '#7dd3fc';
+                }
+
+                circles.push(`
+                    <g>
+                        <circle cx="${x}" cy="${y}" r="${isCurrent ? 23 : 19}" fill="${fill}" stroke="${stroke}" stroke-width="3" />
+                        <text x="${x}" y="${y + 5}" text-anchor="middle" fill="${textFill}" font-family="JetBrains Mono, monospace" font-weight="800" font-size="13">${node.val}</text>
+                    </g>
+                `);
+            }
+
+            traverseDraw(bstRoot, 300, 36, 135, 0);
+            svg.innerHTML = lines.join('') + circles.join('');
+        }
+
+        function clearTraversalAnim() {
+            traversalAnimTimeout.forEach(t => clearTimeout(t));
+            traversalAnimTimeout = [];
+        }
+
+        function runTraversal(type) {
+            if (!bstRoot) return;
+            clearTraversalAnim();
+
+            const order = [];
+            function pre(n) { if (!n) return; order.push(n.val); pre(n.left); pre(n.right); }
+            function inOrd(n) { if (!n) return; inOrd(n.left); order.push(n.val); inOrd(n.right); }
+            function post(n) { if (!n) return; post(n.left); post(n.right); order.push(n.val); }
+
+            const titles = {
+                pre: 'Pré-Ordem (Raiz → Esquerda → Direita):',
+                in: 'Em-Ordem (Esquerda → Raiz → Direita):',
+                post: 'Pós-Ordem (Esquerda → Direita → Raiz):'
+            };
+
+            if (type === 'pre') pre(bstRoot);
+            if (type === 'in') inOrd(bstRoot);
+            if (type === 'post') post(bstRoot);
+
+            document.getElementById('traversal-title').textContent = titles[type];
+            const outEl = document.getElementById('traversal-output');
+            outEl.textContent = 'Executando percurso...';
+
+            const visited = new Set();
+            const soFar = [];
+
+            order.forEach((val, idx) => {
+                const t = setTimeout(() => {
+                    visited.add(val);
+                    soFar.push(val);
+                    renderBST(val, visited);
+                    outEl.textContent = soFar.join(' → ');
+                }, idx * 600);
+                traversalAnimTimeout.push(t);
+            });
+        }
+
+        // =========================================================================
+        // 11. SECTION 4: FLASHCARDS (20 CARDS 3D)
+        // =========================================================================
+        let deck = [...FLASHCARDS_DATA];
+        let currentFcIndex = 0;
+        let isFcFlipped = false;
+
+        function filterFlashcards() {
+            const filter = document.getElementById('fc-filter').value;
+            if (filter === 'all') {
+                deck = [...FLASHCARDS_DATA];
+            } else {
+                deck = FLASHCARDS_DATA.filter(c => appState.flashcardStatus[c.id] === filter);
+            }
+            if (deck.length === 0) {
+                showToast('Nenhum card nessa categoria ainda! Exibindo todos.', 'info');
+                document.getElementById('fc-filter').value = 'all';
+                deck = [...FLASHCARDS_DATA];
+            }
+            currentFcIndex = 0;
+            isFcFlipped = false;
+            renderFlashcard();
+        }
+
+        function shuffleFlashcards() {
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            currentFcIndex = 0;
+            isFcFlipped = false;
+            renderFlashcard();
+            showToast('Baralho embaralhado!', 'info');
+        }
+
+        function flipFlashcard() {
+            isFcFlipped = !isFcFlipped;
+            const inner = document.getElementById('flashcard-inner');
+            inner.classList.toggle('rotate-y-180', isFcFlipped);
+        }
+
+        function nextFlashcard() {
+            isFcFlipped = false;
+            currentFcIndex = (currentFcIndex + 1) % deck.length;
+            renderFlashcard();
+        }
+
+        function prevFlashcard() {
+            isFcFlipped = false;
+            currentFcIndex = (currentFcIndex - 1 + deck.length) % deck.length;
+            renderFlashcard();
+        }
+
+        function markFlashcard(status) {
+            const card = deck[currentFcIndex];
+            if (!card) return;
+            appState.flashcardStatus[card.id] = status;
+            saveState();
+            updateFlashcardStats();
+            showToast(status === 'dominei' ? 'Card marcado como Dominado!' : 'Marcado para Revisar depois.', status === 'dominei' ? 'success' : 'warn');
+            nextFlashcard();
+        }
+
+        function updateFlashcardStats() {
+            const mastered = Object.values(appState.flashcardStatus).filter(s => s === 'dominei').length;
+            const review = Object.values(appState.flashcardStatus).filter(s => s === 'revisar').length;
+            document.getElementById('fc-mastered-count').textContent = mastered;
+            document.getElementById('fc-review-count').textContent = review;
+        }
+
+        function renderFlashcard() {
+            const card = deck[currentFcIndex];
+            if (!card) return;
+
+            const inner = document.getElementById('flashcard-inner');
+            inner.classList.remove('rotate-y-180');
+
+            document.getElementById('fc-counter').textContent = `Card ${currentFcIndex + 1} de ${deck.length}`;
+            document.getElementById('fc-topic-badge').textContent = card.topic;
+            document.getElementById('fc-front-text').textContent = card.front;
+            document.getElementById('fc-back-text').textContent = card.back;
+
+            const st = appState.flashcardStatus[card.id];
+            const stBadge = document.getElementById('fc-status-badge');
+            if (st === 'dominei') {
+                stBadge.innerHTML = '<span class="text-emerald-500">✓ Dominei</span>';
+            } else if (st === 'revisar') {
+                stBadge.innerHTML = '<span class="text-amber-500">↻ Revisar</span>';
+            } else {
+                stBadge.textContent = 'Toque para virar ↻';
+            }
+
+            updateFlashcardStats();
+        }
+
+        // =========================================================================
+        // 12. SECTION 5: COLA DE CÓDIGO JAVA (CHEAT SHEET)
+        // =========================================================================
+        function filterCodeSnippets() {
+            renderCheatSheet();
+        }
+
+        function copyCodeSnippet(id) {
+            const snippet = CODE_SNIPPETS.find(s => s.id === id);
+            if (!snippet) return;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = snippet.code;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Código Java copiado para a área de transferência!', 'success');
+            } catch (err) {
+                showToast('Não foi possível copiar automaticamente.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function renderCheatSheet() {
+            const container = document.getElementById('cheatsheet-container');
+            const filter = document.getElementById('code-filter').value;
+
+            const filtered = CODE_SNIPPETS.filter(s => filter === 'all' || s.category === filter);
+
+            container.innerHTML = filtered.map(item => `
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded text-[11px] font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-400">${item.badge}</span>
+                                <h3 class="text-sm sm:text-base font-extrabold">${item.title}</h3>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${item.description}</p>
+                        </div>
+                        <button onclick="copyCodeSnippet('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-amber-500 dark:bg-slate-800 dark:hover:bg-amber-500 text-slate-800 dark:text-slate-200 hover:text-slate-950 dark:hover:text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition shrink-0 self-start sm:self-auto">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Código
+                        </button>
+                    </div>
+                    <pre class="p-4 bg-slate-950 text-slate-100 font-mono text-xs sm:text-[13px] leading-relaxed overflow-x-auto"><code>${escapeHtml(item.code)}</code></pre>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 13. INITIALIZATION ON WINDOW LOAD
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            applyTheme();
+            renderLessons();
+            renderQuiz();
+            renderSimStack();
+            renderSimQueue();
+            resetBST();
+            renderFlashcard();
+            renderCheatSheet();
+            updateGlobalProgress();
+            switchTab(appState.activeTab || 'guia');
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
